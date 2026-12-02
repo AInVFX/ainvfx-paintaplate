@@ -17,7 +17,7 @@ output:, or, on a ComfyUI that answers this machine alone, an absolute path.
     GET  /paintaplate/jobs/<key>, POST /paintaplate/jobs/<key>   the job index: a finished job's outputs by the hash of its inputs
     POST /paintaplate/live/<prompt>                       removes a finished prompt's live previews from ComfyUI's temp folder
     POST /paintaplate/cache                               the unused cache under the output folder (cache.py): its size, or cleared
-    GET  /paintaplate/scenes, GET|POST /paintaplate/scenes/<name>  scenes saved on this ComfyUI (output/paintaplate/scenes)
+    GET  /paintaplate/scenes, GET|POST|DELETE /paintaplate/scenes/<name>  scenes saved on this ComfyUI (output/paintaplate/scenes)
     GET  /paintaplate/ocio?config=...                  the OCIO config: colour spaces by family, displays and views, looks
     GET  /paintaplate/ocio/shader?config=&space=&display=&view=&look=   the viewer's GLSL and lookup tables for a source
     GET  /paintaplate/download?run=paintaplate/<plate>/v3&name=desk_v3&stem=desk&files=[["composite_full_size","output:…/desk.mov"]]
@@ -1090,6 +1090,18 @@ async def scene_post(request: web.Request) -> web.Response:
     return web.json_response({"saved": request.match_info["name"], "path": path})
 
 
+async def scene_delete(request: web.Request) -> web.Response:
+    """Removes a saved scene's file. Its renders stay until Clear unused cache finds that no saved scene names them (cache.py)."""
+    try:
+        path = scene_path(request.match_info["name"])
+    except ValueError as exc:
+        raise web.HTTPBadRequest(text=str(exc)) from exc
+    if os.path.islink(path) or not os.path.isfile(path):  # a link is never followed or removed, as list_scenes skips it
+        raise web.HTTPNotFound(text="No scene by this name")
+    await asyncio.to_thread(os.remove, path)
+    return web.json_response({"deleted": request.match_info["name"]})
+
+
 # ---------- OpenColorIO, for the viewer ----------
 
 async def ocio_route(request: web.Request) -> web.Response:
@@ -1212,6 +1224,7 @@ def setup(server) -> None:
     server.routes.get("/paintaplate/scenes")(scenes)
     server.routes.get("/paintaplate/scenes/{name}")(scene_get)
     server.routes.post("/paintaplate/scenes/{name}")(scene_post)
+    server.routes.delete("/paintaplate/scenes/{name}")(scene_delete)
     server.routes.get("/paintaplate/ocio")(ocio_route)
     server.routes.get("/paintaplate/ocio/shader")(ocio_shader)
     server.routes.get("/paintaplate/version")(version_route)

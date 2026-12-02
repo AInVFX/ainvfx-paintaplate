@@ -4188,7 +4188,7 @@ async function chooseItem(it, b) { // one click: the item's details, read from t
 async function listScenes() { // scenes saved on this ComfyUI, newest first: a click picks one, a double click opens it
   const items = await (await fetch("/paintaplate/scenes")).json();
   $("#scenes").replaceChildren(...items.map((sc) => {
-    const li = document.createElement("li"), b = document.createElement("button"), a = document.createElement("a");
+    const li = document.createElement("li"), b = document.createElement("button"), a = document.createElement("a"), del = document.createElement("button");
     Object.assign(b, { type: "button", className: "scene" });
     b.innerHTML = '<span class="name"></span><small></small>';
     b.children[0].textContent = sc.name;
@@ -4196,10 +4196,20 @@ async function listScenes() { // scenes saved on this ComfyUI, newest first: a c
     b.onclick = () => { OPEN.scene = sc.name; $("#scene").value = ""; for (const x of $$("#scenes .scene.on")) x.classList.remove("on"); b.classList.add("on"); openGoUI(); };
     b.ondblclick = () => { b.onclick(); $("#open-go").click(); };
     Object.assign(a, { href: `/paintaplate/scenes/${encodeURIComponent(sc.name)}`, download: `${sc.name}.paintaplate.json`, textContent: "Download" });
-    li.append(b, a);
+    Object.assign(del, { type: "button", className: "delete", textContent: "Delete", onclick: () => deleteScene(sc.name) });
+    li.append(b, a, del);
     return li;
   }));
   $("#scenes-empty").hidden = items.length > 0;
+}
+async function deleteScene(name) { // its file leaves this ComfyUI; Clear unused cache then offers to free the renders no saved scene names
+  if (!(await ask(`Delete scene ${name} from this ComfyUI?`, "Yes, delete it", { no: "No, keep it" }))) return;
+  const r = await fetch(`/paintaplate/scenes/${encodeURIComponent(name)}`, { method: "DELETE" }).catch(() => null);
+  if (!r?.ok) return told(`Error: scene ${name} not deleted (${r ? (await r.text()).trim() || r.status : "ComfyUI does not answer"}).`, "Restart ComfyUI after an update of Paint a plate.");
+  if (OPEN.scene === name) { OPEN.scene = null; openGoUI(); }
+  confirmed(`Scene ${name} deleted.`);
+  await listScenes();
+  await clearCache();
 }
 
 function filesUI() { // what the Upload tab will send
