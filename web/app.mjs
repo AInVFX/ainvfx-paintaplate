@@ -4368,7 +4368,7 @@ async function openScene(text, name = null) { // the plate opens in its colour s
   if (Number.isInteger(scene.in) && Number.isInteger(scene.out)) [S.inPt, S.outPt] = [scene.in, scene.out];
   queue(regenerateDependents);
   historyUI(); timelineUI();
-  status(`Scene opened: ${scene.edits.length} edit${scene.edits.length === 1 ? "" : "s"} with their seeds and captions. ${scene.build && S.build && scene.build !== S.build ? "It was saved with other code or model files, so every edit and render runs again." : "Results already made on this machine are reused; the others regenerate."}`);
+  status(`Scene opened: ${scene.edits.length === 1 ? "1 edit with its seed and caption" : `${scene.edits.length} edits with their seeds and captions`}. ${scene.build && S.build && scene.build !== S.build ? "It was saved with other code or model files, so every edit and render runs again." : "Results already made on this machine are reused; the others regenerate."}`);
 }
 
 function clearRange() { S.inPt = 0; S.outPt = S.plate.frames - 1; hud("In and out points cleared."); timelineUI(); }
