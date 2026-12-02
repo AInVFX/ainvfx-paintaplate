@@ -74,6 +74,17 @@ def resolve(path):
     return os.path.join(root, path.removeprefix("output:"))
 
 
+def read_path(path):  # a path the page sends: after /mock/backslash, with either separator, as Windows reads it
+    return path.replace("\\", "/") if STATE.get("backslash") else path
+
+
+def answered(outputs):  # a job's outputs as the history lists them: after /mock/backslash, every folder with "\", as ComfyUI on Windows writes it
+    if STATE.get("backslash"):
+        for f in (f for o in outputs.values() for k in ("images", "gifs", "video", "files") for f in o.get(k) or []):
+            f["subfolder"] = f["subfolder"].replace("/", "\\")
+    return outputs
+
+
 def read_plate(path, max_frames=1024, pad=False):
     full = resolve(path)
     spec = plateio.probe_plate(full)
@@ -331,6 +342,10 @@ async def execute(pid, prompt):
     elif "export" in outs and "path" not in v:  # upscale_export: the windows joined in order, written as the export is (a movie here)
         dirs, share = sorted(glob.glob(os.path.join(resolve(v["frames"]), "*", ""))), int(v.get("share") or 0)
         counts = [int(c) for c in str(v.get("counts") or "").split(",") if c.strip()]
+        if not dirs:  # what Join Windows refuses (nodes.py, plateio.join_windows), in its words
+            raise ValueError(f"Join Windows: no window folder in {v['frames']}.")
+        if len(counts) > len(dirs):
+            raise ValueError(f"Join Windows: {len(dirs)} window folders for {len(counts)} windows.")
 
         def joined():  # as Join Windows joins them: each window's newest frames, the frames two neighbours share crossfaded, streamed
             held = []
@@ -548,13 +563,24 @@ async def worker():
         if not JOBS:
             await asyncio.sleep(0.05)
             continue
-        pid, prompt = JOBS.pop(0)
+        pid, prompt = JOBS[0]
+        wait = STATE.get("queued")  # armed by /mock/queued: this job stays first in the queue, not started, as behind another client's prompt
+        if wait and wait["times"] > 0 and wait["output"] in outputs_of(prompt):
+            wait["times"] -= 1
+            STATE.setdefault("start_at", {})[pid] = time.time() + wait["seconds"]
+            EVENTS.append(("queued", time.time()))
+        if STATE.get("start_at", {}).get(pid, 0) > time.time():
+            await asyncio.sleep(0.05)
+            continue
+        if pid in STATE.get("start_at", {}):
+            EVENTS.append(("queued job started", time.time()))
+        JOBS.pop(0)
         STATE.update(running=pid, interrupt=False)
         await send({"type": "execution_start", "data": {"prompt_id": pid}})
         t0 = time.time()
         try:
             outputs = await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(execute(pid, prompt), LOOPS["jobs"]))
-            HISTORY[pid] = {"prompt": [len(HISTORY), pid, prompt, {}, []], "outputs": outputs, "status": {"completed": True, "status_str": "success", "messages": []}}
+            HISTORY[pid] = {"prompt": [len(HISTORY), pid, prompt, {}, []], "outputs": answered(outputs), "status": {"completed": True, "status_str": "success", "messages": []}}
             await send({"type": "execution_success", "data": {"prompt_id": pid}})
         except asyncio.CancelledError:  # the history keeps the message, as ComfyUI keeps its status_messages (execution.py)
             HISTORY[pid] = {"prompt": [len(HISTORY), pid, prompt, {}, []], "outputs": {}, "status": {"completed": False, "status_str": "error", "messages": [["execution_interrupted", {"prompt_id": pid}]]}}
@@ -577,7 +603,9 @@ async def prompt_route(request):
     live = next((n.get("inputs", {}).get("every") for n in body["prompt"].values() if n.get("class_type") == "PaintAPlate_LivePreview"), None)
     chunk = next(([n["inputs"].get("chunking_mode.frames_per_chunk"), n["inputs"].get("temporal_overlap")] for n in body["prompt"].values()
                   if isinstance(n, dict) and n.get("class_type") == "SeedVR2TemporalChunk"), None)  # Upscale's frames per chunk and shared latent frames
-    POSTS.append({"outputs": sorted(outputs_of(body["prompt"])), "extra_data": body.get("extra_data"), "live": live, "chunk": chunk})  # mock only: what each post asked for; `live`: an LTX pass sends a live preview every so many steps
+    POSTS.append({"outputs": sorted(outputs_of(body["prompt"])), "values": inputs_by_slot(body["prompt"]), "extra_data": body.get("extra_data"), "live": live, "chunk": chunk})  # mock only: what each post asked for; `live`: an LTX pass sends a live preview every so many steps
+    for node in body["prompt"].values():  # each path as the jobs read it
+        node["inputs"] = {k: read_path(x) if isinstance(x, str) else x for k, x in node.get("inputs", {}).items()}
     pid = str(uuid.uuid4())
     if "plate" in outputs_of(body["prompt"]):
         EVENTS.append(("prompt", time.time(), "fluid"))
@@ -595,7 +623,7 @@ async def history_route(request):
 
 async def view_route(request):
     q = request.query
-    path = os.path.join(folder(q.get("type", "output")), q.get("subfolder", ""), q["filename"])
+    path = os.path.join(folder(q.get("type", "output")), read_path(q.get("subfolder", "")), q["filename"])
     return web.FileResponse(path)
 
 
@@ -679,6 +707,12 @@ async def release_route(request):  # mock only: the upload /mock/slow holds goes
     return web.json_response({})
 
 
+async def queued_route(request):  # mock only: the next `times` jobs that write `output` stay `seconds` first in the queue before they start; /queue's delete takes them out
+    body = await request.json()
+    STATE["queued"] = {"output": body.get("output", ""), "seconds": float(body.get("seconds", 8)), "times": int(body.get("times", 1))}
+    return web.json_response({})
+
+
 async def oom_route(request):  # mock only: the next `times` jobs of `workflow` run out of GPU memory
     body = await request.json()
     STATE["oom"][body["workflow"]] = body.get("times", 1)
@@ -731,6 +765,15 @@ async def pack_version_route(request):  # mock only: the version and the build /
     served.VERSION, served.BUILD = body.get("version", served.VERSION), body.get("build", served.BUILD)
     for ws in list(SOCKETS.values()):
         await ws.close()
+    return web.json_response({})
+
+
+async def backslash_route(request):  # mock only: from now on the mock answers every folder with "\" and reads a path with either separator, as ComfyUI on Windows does; so do the pack's routes
+    STATE["backslash"] = True
+    served = sys.modules["routes"]
+    plate_path, output_file = served.folders.plate_path, served.output_file
+    served.folders.plate_path = lambda rel, folder=False: plate_path(read_path(rel or ""), folder)
+    served.output_file = lambda f: output_file({**f, "subfolder": read_path(str(f.get("subfolder") or ""))} if isinstance(f, dict) else f)
     return web.json_response({})
 
 
@@ -799,7 +842,9 @@ async def start():
     app.router.add_post("/mock/slow", slow_route)
     app.router.add_post("/mock/hold", hold_route)
     app.router.add_post("/mock/release", release_route)
+    app.router.add_post("/mock/queued", queued_route)
     app.router.add_post("/mock/card", card_route)
+    app.router.add_post("/mock/backslash", backslash_route)
     app.router.add_post("/mock/version", pack_version_route)
     app.router.add_post("/mock/leave", leave_route)
     app.router.add_post("/mock/shift", shift_route)

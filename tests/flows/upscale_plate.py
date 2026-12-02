@@ -34,8 +34,8 @@ def run(browser, port, U):
 
     page.click("#finish-btn"); page.click("#finish-upscale")
     status = page.text_content("#status") or ""
-    U.check(names() == ["Plate, upscaled"] and status.startswith("Finish: Upscale on. Generate runs it on the plate: about "),
-            f"before Generate, the Render panel shows the plate's upscaled step, and the status line what Generate runs: {names()}, {status!r}")
+    U.check(names() == ["Plate, upscaled"] and status == "Finish: Upscale on. Press Enter to run Upscale.",
+            f"before Generate, the Render panel shows the plate's upscaled step, and the status line what Enter runs: {names()}, {status!r}")
     custom(page, U, "1600")
     page.keyboard.press("Escape")
     page.click("#generate")

@@ -24,7 +24,7 @@ import { CACHE_CHOICES, PlayStats, autoBudget, cacheLine, cachePlan, nearSize, s
 import { readBack } from "./canvas.mjs"; // the viewer: a few pixels of the view, read without moving it off the GPU
 import { deepStopped } from "./logic.mjs"; // the viewer: the full-precision frames' failure, in red
 import { hdrAfterComposite } from "./logic.mjs"; // the render: SDR to HDR on the composite's elements, after it
-import { renderStatus, stepClasses } from "./logic.mjs"; // the Render panel's status line and its planned steps
+import { enterRuns, renderStatus, stepClasses } from "./logic.mjs"; // the Render panel's status line, what Enter runs, and its planned steps
 
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => [...document.querySelectorAll(q)];
@@ -907,6 +907,7 @@ function setFinish(opt, on) { // Finish's passes run on the render displayed, pl
   confirmed(on ? `Finish: ${opt.name} on.${opt.id === "hdr" ? "\n  Result: the plate and the new content regenerated in scene-linear values, fitted to the plate, then composited again.\n  Format: half-float EXR frames in ACES2065-1, in the viewer and in Export."
     : opt.id === "upscale" ? `\n  ${upscaleWhen()}` : ""}` : `Finish: ${opt.name} off.`, 1500);
   finishUI(); recompose(); stagesUI(); exportUI(); generateUI(); touch();
+  if (!on && shown && shown.key !== S.heroKey) shown.go = false; // a render that only the switch displayed, the plate alone's: its generation ends, so on again its steps wait for Generate (waits)
   const now = S.renders.get(S.heroKey); // a displayed step that the displayed render does not have: the latest result instead
   if (S.pass && S.pass !== "first" && !(now && passMovie(S.pass, now, previewOf(now), passSpaces(), upOf(now)))) { S.pass = null; showLatest(); stagesUI(); }
   else if (opt.id === "hdr" && now && !S.pass) finishLatest(on); // the same render, its result as the switch stands
@@ -914,15 +915,14 @@ function setFinish(opt, on) { // Finish's passes run on the render displayed, pl
   if (opt.id === "hdr") { upscaleStale(); hdrStale(); } // a running step of either pass that no longer stands stops
   if (on) waitLine(`Finish: ${opt.name} on.`);
 }
-// A Finish switch turned on, or another size, while nothing generates: Finish's steps wait in the Render panel (waits), and the
-// status line says what Generate runs and about how long. The plate alone has no render before Generate (want).
+// A Finish switch turned on, or another size, while nothing generates: Finish's steps wait in the Render panel (waitingSteps),
+// whose line says what Enter runs for as long as they wait; the status line says it once, with the switch, in the same words.
+// The plate alone has no render before Generate (want).
 function waitLine(what) {
   const r = S.renders.get(S.heroKey), alone = !r && plateAlone(S.heroKey) && !fluidOnly();
   const skip = r ? plan(r, r.active).skip : alone ? plan({ key: S.heroKey }, []).skip : null;
-  const steps = skip ? stepsOf(skip).filter((st) => ofFinish(st) && (alone || waits(r, st))) : [];
-  if (!steps.length) return;
-  const passes = finishNames(steps);
-  status(`${what} Generate runs ${passes.length > 1 ? passes.join(" and ") : "it"}${alone ? " on the plate" : ""}: about ${span(steps.reduce((a, st) => a + estimate(st.id, skip), 0))}.`, "hint");
+  const steps = skip ? waitingSteps(r, skip) : [];
+  if (steps.length) status(`${what} ${enterRuns(finishNames(steps))}`, "hint");
 }
 // Upscale turned on or off, or another size: the player shows the latest result, unless a step of the plate's size is pinned
 // One of Upscale's steps stands while its render is displayed, with Upscale on, on the stage and at the size the step works at
@@ -934,11 +934,12 @@ function upscaleStale() {
   const st = S.stage;
   if (st && UP_IDS.has(st.id) && !upStands(st.sized)) cancel("export"); // Upscale's jobs are of the export's kind (upscalePart)
 }
-// SDR to HDR turned off, or other edits displayed, while one of its Finish steps runs: the step stops at once, as Upscale's do.
-// Its finished jobs stay in the job index (the plate's « Plate, HDR » among them), so it continues from them when asked again.
+// SDR to HDR turned off, or other edits displayed, while one of its Finish steps runs: the step stops at once, as Upscale's do,
+// whichever job it runs. Its finished jobs stay in the job index (the plate's « Plate, HDR » among them), so it continues from
+// them when asked again.
 function hdrStale() {
   const st = S.stage, def = st && STAGES.find((x) => x.id === st.id);
-  if (def?.hdr && !(hdrWanted() && S.piping?.key === S.heroKey)) cancel("hdr"); // SDR to HDR's jobs are of their own kind (hdrSteps, plateHdr)
+  if (def?.hdr && !(hdrWanted() && S.piping?.key === S.heroKey)) cancel("hdr", "export"); // SDR to HDR's own jobs (hdrSteps, plateHdr), and the export's parts that « Layer, HDR » fetches first
 }
 function latestUpscale(on = false) {
   const r = S.renders.get(S.heroKey);
@@ -2190,7 +2191,7 @@ function queue(fn) { // one edit at a time, in order. A stop, and the Enter that
   S.chain = S.chain.then(() => (epoch === S.viewEpoch ? fn() : undefined)).catch(quiet).finally(() => { S.queued--; touch(); });
 }
 
-const UP_TO_DATE = "The result is up to date. Press Ctrl+Enter to try another seed."; // Enter on a selected edit that nothing changed
+const UP_TO_DATE = "The result is up to date. Press Ctrl+Enter to try another seed."; // Enter on a selected edit, or keyframes, that nothing changed, with nothing waiting
 function heldFor(edit) { // an edit that stops for the person's words (an object's name, other words) stays selected: they go to it, then Enter
   if (S.draft) return; // strokes in progress keep the field and their words
   S.selected = edit;
@@ -2198,24 +2199,24 @@ function heldFor(edit) { // an edit that stops for the person's words (an object
 }
 const PAINT_FIRST = "Paint on the first frame, then press Enter."; // Enter with nothing painted and no edit selected
 
-function launch(edit, another = false) { // Generate: the edit on the first frame, then its shot. A result it already has is used again. `another`: an edit already in History starts again with another seed
+function launch(edit, another = false) { // Generate: the edit on the first frame, then its shot. A result it already has is used again, and launch returns the line that says so (enter). `another`: an edit already in History starts again with another seed
   if (S.draft === edit) S.draft = null;
   clearTimeout(S.prefetchTimer);
   if (!edit.strokes.length && !edit.keys?.length) return generateUI();
   takeInputs(edit);
   if (another && S.edits.includes(edit)) edit.seed = (Math.random() * 2 ** 31) | 0;
-  if (edit.tool === "fluid" && edit.state === "done" && edit.made === recordOf(edit)) { leaveKeys(); return hud(UP_TO_DATE, 3000); } // made, or being made
+  if (edit.tool === "fluid" && edit.state === "done" && edit.made === recordOf(edit)) { leaveKeys(); return UP_TO_DATE; } // made, or being made
   if (!S.edits.includes(edit)) S.edits.push(edit);
   edit.launched = performance.now();
   S.selected = null; // made: no edit stays selected, so the next strokes and words start a new edit; the pencil selects one again
   $("#prompt").value = "";
   S.peek = null;
   if (reuse(edit)) {
-    if (edit.tool === "fluid") { log(`Fluid shot v${edit.version}: reused, already made from the same keyframes, text prompt and seed.`); hud(UP_TO_DATE, 3000); leaveKeys(); }
-    else { log(`Edit ${num(edit)}: unchanged, result reused.`); hud(`Edit ${num(edit)}: unchanged, result reused. Press Ctrl+Enter to try another seed.`, 3000); }
+    if (edit.tool === "fluid") { log(`Fluid shot v${edit.version}: reused, already made from the same keyframes, text prompt and seed.`); leaveKeys(); }
+    else log(`Edit ${num(edit)}: unchanged, result reused.`);
     recompose(); historyUI(); render(); timelineUI();
     queueWaiting(() => queue(regenerateDependents));
-    return;
+    return edit.tool === "fluid" ? UP_TO_DATE : `Edit ${num(edit)}: unchanged, result reused. Press Ctrl+Enter to try another seed.`;
   }
   if (edit.refused?.record === recordOf(edit)) { // refused at the check's question and unchanged since: it stays as « No » left it
     Object.assign(edit, { state: "failed", left: true });
@@ -3052,6 +3053,9 @@ const upscaled = (r) => !!upLast(r) && doneOf(r, upLast(r)) !== undefined; // Up
 const ofFinish = (st) => !!(st.hdr || st.up);
 const waits = (r, st) => ofFinish(st) && !r.go && doneOf(r, st) === undefined && !(S.wantDownload && r.key === S.heroKey); // a Finish step not made yet
 const finishNames = (steps) => FINISH.filter((o) => steps.some((st) => (o.id === "upscale" ? st.up : st.hdr))).map((o) => o.name); // the Finish passes these steps belong to
+// The Finish steps that wait for Enter: on the render displayed, when it has not failed (waits), or every one of the plate
+// alone's, which has no render before Generate (want). `skip`: the render's plan
+const waitingSteps = (r, skip) => stepsOf(skip).filter((st) => ofFinish(st) && (r ? !r.failed && waits(r, st) : plateAlone(S.heroKey)));
 const fullSizeMade = (r) => !!r?.review && STAGES.every((st) => !(st.hdr || st.up) || r.skip?.has(st.id) || doneOf(r, st) !== undefined); // the result is made: the composite, then each of Finish's steps the render plans
 S.took = {}; // measured seconds per step, for this plate: the next estimates use them
 let stepSeq = 0; // the order in which steps finish, kept per render (store.at): the Render panel lists them so (stepsInOrder)
@@ -3927,7 +3931,7 @@ function stagesUI() {
   // the status line: the class of steps at work, the preview, the full size or Finish, and the time until it is done (logic.renderStatus)
   const due = stepsOf(skip, !!S.wantDownload), cls = stepClasses(due);
   $("#render-left").textContent = renderStatus(due.map((st) => ({ cls: cls[st.id], done: doneOf(r, st) !== undefined, left: stepSecs(st, skip, before[st.id]) })),
-    { exporting: !!S.wantDownload, exported: !!r?.exported, busy: S.stage?.key === S.heroKey, running: runsNow(r, due) });
+    { exporting: !!S.wantDownload, exported: !!r?.exported, busy: S.stage?.key === S.heroKey, running: runsNow(r, due), waiting: finishNames(waitingSteps(r, skip)) });
   timelineBar();
 }
 
@@ -4788,8 +4792,8 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
     ["Help", [["Getting started", "", () => showHelp("start")], ["Keys", "?", () => showHelp("keys")], ["Models and licences", "", showModels]]],
   ];
   const f = fluidEdit();
-  if (f && keying()) groups.splice(2, 0, ["Fluid", [["Generate", "Enter", () => launch(f), !f.keys.length],
-    ["Try another seed", "Ctrl+Enter", () => launch(f, true), !f.keys.length], "-",
+  if (f && keying()) groups.splice(2, 0, ["Fluid", [["Generate", "Enter", () => enter(false), !f.keys.length],
+    ["Try another seed", "Ctrl+Enter", () => enter(true), !f.keys.length], "-",
     ["Copy keyframe", "Ctrl+C", copyKey, !keyHere()], ["Paste keyframe", "Ctrl+V", pasteKey, !S.clip], ["Delete keyframe", "Delete", () => deleteKey(), !keyHere()], "-",
     ["Previous keyframe", "Alt+Left", () => jumpKey(-1)], ["Next keyframe", "Alt+Right", () => jumpKey(1)]]]);
   return groups;
@@ -5299,17 +5303,18 @@ addEventListener("blur", () => { if (eraserKey) { eraserKey.dragged = true; rele
 function enter(another) { // Generate (Enter): the edit in progress, then its shot; nothing already made runs again. Ctrl+Enter: another seed
   const resumed = S.halted;
   S.halted = false; // a stop (Esc) lasts until Enter
-  if (keying()) return launch(fluidEdit(), another); // a fluid shot's keyframes: Generate makes its shot, Ctrl+Enter with another seed
-  if (S.draft) return launch(S.draft, another); // Ctrl+Enter on a stopped or reopened edit: another seed
+  const edit = keying() ? fluidEdit() : S.draft, busy = !!(S.running || S.queued); // a fluid shot's keyframes, or strokes in progress; busy: read before launch queues the edits above an unchanged one
+  const same = edit && launch(edit, another); // unchanged, it keeps its result and launch returns the line that says so: Enter goes on with the render displayed
+  if (edit && !same) return;
   if (resumed) queueWaiting(); // the viewer: with no edit in progress, the edits that waited at the stop run before the render goes on
   if (another) { const target = S.selected ?? S.edits.at(-1); if (target) again(target); return; }
-  if (resumed || renderPending()) { // a stopped, failed or waiting render goes on, Finish's steps with it
+  if (resumed || renderPending(busy)) { // a stopped, failed or waiting render goes on, Finish's steps with it
     const r = S.renders.get(S.heroKey) ?? (plateAlone(S.heroKey) ? want(S.heroKey, true) : null), next = r && !resumed ? finishNext(r) : [];
     if (r) { r.failed = null; r.go = true; }
     touch(0);
     return hud(resumed ? "Generating again from where it stopped." : next.length ? `${next.join(" and ")} ${next.length > 1 ? "start" : "starts"} now.` : "The shot renders now.", 2000);
   }
-  hud(S.selected ? UP_TO_DATE : PAINT_FIRST, 3000);
+  hud(same || (S.selected ? UP_TO_DATE : PAINT_FIRST), 3000);
 }
 
 function finishNext(r) { // the Finish passes whose steps are all that a render has left to make: what Generate starts
@@ -5317,17 +5322,18 @@ function finishNext(r) { // the Finish passes whose steps are all that a render 
   return left.length && left.every(ofFinish) ? finishNames(left) : [];
 }
 const finishWaits = (r) => !r.go && stepsOf(plan(r, r.active).skip).some((st) => waits(r, st));
-function renderPending() { // the render of the edits displayed failed, never started, or has Finish steps that wait: Generate starts it
-  const r = S.renders.get(S.heroKey);
+// The render of the edits displayed failed, never started, or has Finish steps that wait: Generate starts it, unless keyframes
+// that changed come first, or an edit at work (`busy`) brings its own render. Keyframes displayed and unchanged leave it to start.
+function renderPending(busy = !!(S.running || S.queued)) {
+  const r = S.renders.get(S.heroKey), f = keying() ? fluidEdit() : null;
   if (S.halted && S.edits.some((e) => e.on && e.state === "queued")) return true; // the viewer: under a stop an edit waits for its turn, and Generate runs it (queueWaiting)
-  return !!S.plate && !keying() && !!S.heroKey && !S.running && !S.queued && (S.halted || (r ? !!r.failed || finishWaits(r) : !S.piping));
+  return !!S.plate && (!f || f.made === fluidSig()) && !!S.heroKey && !busy && (S.halted || (r ? !!r.failed || finishWaits(r) : !S.piping));
 }
 
-function generateUI() { // the Generate button is live when Enter has something to start
+function generateUI() { // the Generate button is live when Enter has something to start (enter)
   const b = $("#generate"), f = keying() ? fluidEdit() : null;
   const working = !!(S.running || S.queued || S.piping);
-  const todo = !S.plate ? false : f ? S.fluidReady && f.keys.length > 0 && f.made !== fluidSig()
-    : (!!S.draft && painted(S.draft) > 0) || renderPending();
+  const todo = !!S.plate && ((f ? S.fluidReady && f.keys.length > 0 && f.made !== fluidSig() : !!S.draft && painted(S.draft) > 0) || renderPending());
   b.disabled = !todo;
   b.textContent = working && !todo ? "Generating…" : "Generate";
   $("#stop").hidden = !generating(); // Stop, beside Generate, while anything generates: what Esc stops

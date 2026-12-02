@@ -26,8 +26,8 @@ def run(browser, port, U):
     page.click("#finish-upscale")
     status = page.text_content("#status") or ""
     U.check("3840 x 2112" in page.evaluate(SIZE), "the size list chooses the plate's upscaled size")
-    U.check(names() == ["Plate, HDR", "Plate, HDR, upscaled"] and status.startswith("Finish: Upscale on. Generate runs SDR to HDR and Upscale on the plate: about "),
-            f"before Generate, the Render panel shows both steps, and the status line what Generate runs: {names()}, {status!r}")
+    U.check(names() == ["Plate, HDR", "Plate, HDR, upscaled"] and status == "Finish: Upscale on. Press Enter to run SDR to HDR and Upscale.",
+            f"before Generate, the Render panel shows both steps, and the status line what Enter runs: {names()}, {status!r}")
     custom(page, U, "1600")
     page.keyboard.press("Escape")
     page.click("#generate")

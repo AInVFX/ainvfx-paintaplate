@@ -54,7 +54,7 @@ let notRun = 0; // jobs answered without running: taken from the job index, or m
 export const jobsNotRun = () => notRun; // a render's step whose jobs were answered so keeps no time (app.mjs, step)
 
 async function indexed(key) { // the outputs a finished job with this key made, if its files are all still there
-  try { const r = await fetch(`/paintaplate/jobs/${key}`); return r.ok ? (await r.json()).outputs : null; } catch { return null; }
+  try { const r = await fetch(`/paintaplate/jobs/${key}`); return r.ok ? slashed((await r.json()).outputs) : null; } catch { return null; }
 }
 
 export const onNotice = (fn) => { notice = fn; }; // what the client has to tell the person (a retry, for example)
@@ -241,7 +241,7 @@ async function finish(id, error) {
   live.delete(job);
   if (job.previews) post(`/paintaplate/live/${id}`, {}).catch(() => {}); // its live previews served their pass: ComfyUI's temp folder keeps none
   if (error) { log(jobFailed(job, Date.now(), error)); return job.reject(new Error(error)); }
-  let out = (await historyRecord(id))?.outputs ?? {};
+  let out = slashed((await historyRecord(id))?.outputs ?? {});
   const fresh = files(out).length || Object.values(out).some((o) => o.text?.length);
   if (fresh) memo.set(job.key, out);
   else out = memo.get(job.key) ?? out;
@@ -360,6 +360,10 @@ export function connect() {
 
 // The files a job made, as ComfyUI's history lists them; `files` holds what Save Plate wrote (ComfyUI's frontend ignores it)
 export const files = (out) => Object.values(out).flatMap((o) => [...(o.images ?? []), ...(o.gifs ?? []), ...(o.video ?? []), ...(o.files ?? [])]);
+// A file's folder enters the page written with "/", from the history and from the job index. ComfyUI writes it with its
+// system's separator (folder_paths.get_save_image_path): "\" on Windows. The page cuts and joins folders with "/", and
+// Windows reads both, so the page's state, the values it posts and the records it writes hold "/" only.
+export const slashed = (out) => { for (const f of files(out ?? {})) if (f.subfolder) f.subfolder = f.subfolder.replaceAll("\\", "/"); return out; };
 // A job the job index can keep: it made something, and every file it made is in the output folder, as routes.write_job
 // asks. A preview in the temporary folder is gone after a restart; posting it only earns a refusal, which browsers log.
 export const recordable = (out) => Object.keys(out ?? {}).length > 0 && files(out).every((f) => f.type === "output");

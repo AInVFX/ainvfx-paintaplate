@@ -34,7 +34,8 @@ def run(browser, port, U):
     U.paint_once(page, "a red lantern", [(0.3, 0.5), (0.34, 0.56)])
     page.keyboard.press("Enter")
     page.wait_for_function("document.querySelector('#render-left').textContent === 'full size ready'", timeout=180000)
-    U.check(U.poll(page, lambda: bool(shot_lines(page, U)) and page.evaluate(STRIPE) > 0.95, 20), f"the shot plays from memory: {shot_lines(page, U)[-1:]}")
+    composite = lambda: any(t.startswith("Frame cache, ") and ". Composite, full size: all " in t for t in U.log_lines(page))  # noqa: E731  the step the wipe off comes back to
+    U.check(U.poll(page, lambda: composite() and page.evaluate(STRIPE) > 0.95, 20), f"the full-size composite plays from memory: {shot_lines(page, U)[-1:]}")
     alone = shot_lines(page, U)[-1]
     page.keyboard.press("F6")
     U.check(U.poll(page, lambda: shot_lines(page, U)[-1] != alone, 10), f"the wipe plans the caches again: {shot_lines(page, U)[-2:]}")
