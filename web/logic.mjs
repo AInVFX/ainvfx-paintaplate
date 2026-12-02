@@ -799,15 +799,17 @@ export function logFileName(plate, d) {
 // and composeCopies those of a job that also composes the upscaled result (Paint and Clean). On a 96 GB GPU with 131 GB of RAM,
 // 121 frames at 3840 x 2160 in one job peaked at 108.3 GB for the plate and 116.8 GB for the layer, which composes: 9.2
 // and 10.0 copies. A window of 21 frames on a 16 GB GPU held 8.
-// most: the largest target, its long and short sides; sizes: the long sides the menu lists beside the plate's own; least:
-// the smallest long side Custom… takes.
-export const UPSCALE = { long: 3840, most: [3840, 2160], sizes: [2560, 3840], least: 640, chunk: 21, step: 20, modelRam: 15.7,
+// most: the largest target, its long and short sides; sizes: the long sides the menu lists beside the plate's own; ratio:
+// the size the menu opens on, as a multiple of the plate's long side (upscaleDefault): above 3 times its source, one SeedVR2
+// run can draw patterns of its own where the source is smooth (SeedVR2 7B on a 384 x 256 fluid shot: cells in its thin smoke
+// and a mesh on its dark ground at 2560 x 1706, none at 1152 x 768); least: the smallest long side Custom… takes.
+export const UPSCALE = { long: 3840, most: [3840, 2160], sizes: [2560, 3840], ratio: 3, least: 640, chunk: 21, step: 20, modelRam: 15.7,
   bigVram: 32, copies: 8, composeCopies: 10, channels: 3072, passBase: 16.5, passPerMpx: 0.29, smallPassMpx: 64.3, overlap: 3, share: 4 };
 // One pass of SeedVR2 7B (upscalePass): channels, the model's; passBase and passPerMpx, its VRAM in GB, then per latent frame per
 // megapixel; smallPassMpx, the latent frames times the target's megapixels a pass holds on a GPU under bigVram GB; overlap, the latent frames two chunks share;
 // share, the frames two windows share, which the join crossfades (upscaleWindows).
-// The size a person asks for: { side, px }, side "long", "width" or "height". The default is 3840 px on the long side, and a
-// scene saved before sizes, with the switch on (true), asks for it too.
+// The size a person asks for: { side, px }, side "long", "width" or "height". UPSCALE_ASK is the largest, 3840 px on the long
+// side, which a scene saved before sizes, with the switch on (true), asks for.
 export const UPSCALE_ASK = { side: "long", px: UPSCALE.long };
 const roundEven = (x) => { const r = Math.round(x); return Math.abs(x % 1) === 0.5 && r % 2 ? r - 1 : r; }; // as Python's round()
 const even = (x) => 2 * roundEven(x / 2);
@@ -822,12 +824,16 @@ export function upscaleTarget(width, height, ask = UPSCALE_ASK) {
   const px = Math.min(a.px, side === "width" ? mostW : mostW * height / width);
   return side === "width" ? [even(px), even(px * height / width)] : [even(px * width / height), even(px)];
 }
-// The sizes the Finish menu lists for a plate: its own, then each long side of UPSCALE.sizes that gives a larger size.
+// The size the menu opens on for a plate: UPSCALE.ratio times its long side, within UPSCALE.most (upscaleTarget): 1152 x 768
+// for a 384 x 256 plate, 3840 x 2160 for a 1920 x 1080 one.
+export const upscaleDefault = (width, height) => ({ side: "long", px: Math.min(UPSCALE.long, UPSCALE.ratio * Math.max(width, height)) });
+// The sizes the Finish menu lists for a plate, from the smallest: its own, then the size it opens on (upscaleDefault) and each
+// long side of UPSCALE.sizes, each when it gives a larger size.
 export function upscaleSizes(width, height) {
   const out = [{ ask: { side: "long", px: Math.max(width, height) }, size: [width, height] }];
-  for (const px of UPSCALE.sizes) {
-    const size = upscaleTarget(width, height, { side: "long", px });
-    if (size[0] > out.at(-1).size[0]) out.push({ ask: { side: "long", px }, size });
+  for (const ask of [upscaleDefault(width, height), ...UPSCALE.sizes.map((px) => ({ side: "long", px }))].sort((a, b) => a.px - b.px)) {
+    const size = upscaleTarget(width, height, ask);
+    if (size[0] > out.at(-1).size[0]) out.push({ ask, size });
   }
   return out;
 }
@@ -952,7 +958,7 @@ export const FINISH = [
     line: "The result is made again with values above 1.0, matched to the plate. On a plate that holds values up to 1.0 only, such as a movie, it gives half-float EXR frames in ACES2065-1.",
     ask: "This plate holds values up to 1.0 only. With SDR to HDR, the plate and the new content become half-float EXR frames in ACES2065-1, in the viewer and in Export." },
   { id: "upscale", name: "Upscale",
-    line: "The render's last step: SeedVR2 7B upscales the result to the size chosen, including layers and mattes. The player shows it, and Export writes it." },
+    line: "The render's last step: SeedVR2 7B upscales the result to the size chosen, including layers and mattes. The player shows it, and Export writes it. Choose up to 3 times the plate's size for the best result." },
 ];
 // The Render panel's rows in the order things happen: the steps done, in the order they finished (a step reused from an
 // earlier render is done at once, so it comes first), then the step running, then the steps to come in their planned
