@@ -32,8 +32,8 @@ def run(browser, port, U):
     U.check(U.poll(page, lambda: page.locator("#stages li", has_text="Plate, upscaled").count() == 1, 5),
             "Upscale on, on a plate with no edit: its step is listed, to come")
     page.wait_for_timeout(1000)
-    U.check(left() == "" and "final" not in bar().split() and "ready" not in bar().split(),
-            f"before Enter no render runs: the status line names no time ({left()!r}), and the line under the timeline agrees ({bar()!r})")
+    U.check(left() == "Press Enter to run Upscale." and "final" not in bar().split() and "ready" not in bar().split(),
+            f"before Enter no render runs: the status line says to press Enter and names no time ({left()!r}), and the line under the timeline agrees ({bar()!r})")
     page.keyboard.press("Enter")
     U.check(U.poll(page, lambda: left().startswith("finish") and left() != "finish ready", 10), f"after Enter the render runs, and the line counts: {left()!r}")
     U.wait_log(page, U.added_line("Plate, upscaled: done in"), 240000, "the plate's upscaled step")

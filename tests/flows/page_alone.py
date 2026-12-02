@@ -32,8 +32,7 @@ def run(browser, port, U):
     page.click("#finish-hdr-yes")
     page.keyboard.press("Escape")
     status = page.text_content("#status") or ""
-    U.check(status.startswith("Finish: SDR to HDR on. Generate runs it on the plate: about ") and status.endswith(" s."),
-            f"the status line says what starts it, with its time: {status!r}")
+    U.check(status == "Finish: SDR to HDR on. Press Enter to run SDR to HDR.", f"the status line says what starts it: {status!r}")
     live = U.until(page, "!document.querySelector('#generate').disabled && !document.querySelector('#export-btn').disabled", 5000)
     U.check(live and rows() == ["Plate, HDR"], f"Generate and Export are live, and the Render panel shows one step: {rows()}, "
             f"Generate {'live' if page.is_enabled('#generate') else 'off'}, Export {'live' if page.is_enabled('#export-btn') else 'off'}")

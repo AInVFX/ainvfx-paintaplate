@@ -57,8 +57,8 @@ def run(browser, port, U):
     U.check(not ups() and page.text_content("#render-left") == "full size ready", f"with Upscale off, the render ends at the composite: {rows()}")
     switch(True)
     U.poll(page, planned, 1.5)
-    U.check(planned() and page.text_content("#render-left") == "full size ready" and page.is_enabled("#generate"),
-            f"once the render is made, Upscale on adds its steps at once, in grey: the status line names no time, and Generate is live: {page.text_content('#render-left')!r}, {rows()}")
+    U.check(planned() and page.text_content("#render-left") == "full size ready. Press Enter to run Upscale." and page.is_enabled("#generate"),
+            f"once the render is made, Upscale on adds its steps at once, in grey: the status line says to press Enter and names no time, and Generate is live: {page.text_content('#render-left')!r}, {rows()}")
     page.click("#generate")
     counts = lambda: page.text_content("#render-left").startswith("finish ") and page.text_content("#render-left") != "finish ready"  # noqa: E731
     U.poll(page, counts, 10)
