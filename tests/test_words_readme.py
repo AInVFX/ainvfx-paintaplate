@@ -1,6 +1,6 @@
 """The README says what the Help says, in the same words: the first edit's steps follow the Help's Getting started tab, and
-the sentences on History's rows and on Stop are the Help's own, read from the page, so a change of the Help's words fails
-here until the README follows. It names the text prompt as the place to describe an edit, in plain words."""
+the sentences on History's rows, on Stop and on when Finish's steps run are the Help's own, read from the page, so a change
+of the Help's words fails here until the README follows. It names the text prompt as the place to describe an edit, in plain words."""
 import os
 import re
 import unittest
@@ -32,8 +32,8 @@ class ReadmeWords(unittest.TestCase):
         self.assertIn('Describe the edit in the text prompt, for example "a campfire".', self.readme)
         self.assertIn(re.search(r"A plate opens with [^.]*\.", self.steps[0]).group(0), self.plain)  # the length a plate opens with
 
-    def test_history_and_stop_in_the_help_s_words(self):
-        for entry, word in (("History", "pencil"), ("Stop", "Finished steps")):
+    def test_history_stop_and_finish_in_the_help_s_words(self):
+        for entry, word in (("History", "pencil"), ("Stop", "Finished steps"), ("Finish", "press Enter"), ("Finish", "join it")):
             text = next(v for k, v in self.entries.items() if k.startswith(entry) and word in v)  # the Help's entry for it
             said = next(s for s in re.split(r"(?<=\.) ", text) if word in s)
             self.assertIn(said, self.plain, f"the README says the Help's {entry} sentence word for word")
