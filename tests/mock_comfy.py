@@ -563,7 +563,18 @@ async def worker():
         if not JOBS:
             await asyncio.sleep(0.05)
             continue
-        pid, prompt = JOBS.pop(0)
+        pid, prompt = JOBS[0]
+        wait = STATE.get("queued")  # armed by /mock/queued: this job stays first in the queue, not started, as behind another client's prompt
+        if wait and wait["times"] > 0 and wait["output"] in outputs_of(prompt):
+            wait["times"] -= 1
+            STATE.setdefault("start_at", {})[pid] = time.time() + wait["seconds"]
+            EVENTS.append(("queued", time.time()))
+        if STATE.get("start_at", {}).get(pid, 0) > time.time():
+            await asyncio.sleep(0.05)
+            continue
+        if pid in STATE.get("start_at", {}):
+            EVENTS.append(("queued job started", time.time()))
+        JOBS.pop(0)
         STATE.update(running=pid, interrupt=False)
         await send({"type": "execution_start", "data": {"prompt_id": pid}})
         t0 = time.time()
@@ -696,6 +707,12 @@ async def release_route(request):  # mock only: the upload /mock/slow holds goes
     return web.json_response({})
 
 
+async def queued_route(request):  # mock only: the next `times` jobs that write `output` stay `seconds` first in the queue before they start; /queue's delete takes them out
+    body = await request.json()
+    STATE["queued"] = {"output": body.get("output", ""), "seconds": float(body.get("seconds", 8)), "times": int(body.get("times", 1))}
+    return web.json_response({})
+
+
 async def oom_route(request):  # mock only: the next `times` jobs of `workflow` run out of GPU memory
     body = await request.json()
     STATE["oom"][body["workflow"]] = body.get("times", 1)
@@ -825,6 +842,7 @@ async def start():
     app.router.add_post("/mock/slow", slow_route)
     app.router.add_post("/mock/hold", hold_route)
     app.router.add_post("/mock/release", release_route)
+    app.router.add_post("/mock/queued", queued_route)
     app.router.add_post("/mock/card", card_route)
     app.router.add_post("/mock/backslash", backslash_route)
     app.router.add_post("/mock/version", pack_version_route)
