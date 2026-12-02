@@ -11,6 +11,7 @@ const byId = new Map(); // prompt id -> job, for WebSocket messages
 const early = new Map(); // results that arrived before /prompt answered
 const memo = new Map(); // prompt -> outputs, for prompts ComfyUI serves entirely from its cache
 const MEMO_MAX = 64;
+export const forgetOutputs = () => memo.clear(); // Clear unused cache removed files: no output remembered names one
 const QUIET_MS = 15000; // a prompt not heard of for this long is looked up in /history
 let socket = false; // the WebSocket is open: when it is not, finished prompts are found by polling /history
 let notice = () => {};

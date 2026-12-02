@@ -16,7 +16,7 @@ output:, or, on a ComfyUI that answers this machine alone, an absolute path.
     POST /paintaplate/blank {width, height, fps, frames}         a black ProRes 4444 plate for a fluid shot
     GET  /paintaplate/jobs/<key>, POST /paintaplate/jobs/<key>   the job index: a finished job's outputs by the hash of its inputs
     POST /paintaplate/live/<prompt>                       removes a finished prompt's live previews from ComfyUI's temp folder
-    POST /paintaplate/cache                               the unused cache under the output folder (cache.py): its size, or cleared
+    POST /paintaplate/cache                               the unused cache in the output and input folders (cache.py): its size, or cleared
     GET  /paintaplate/scenes, GET|POST|DELETE /paintaplate/scenes/<name>  scenes saved on this ComfyUI (output/paintaplate/scenes)
     GET  /paintaplate/ocio?config=...                  the OCIO config: colour spaces by family, displays and views, looks
     GET  /paintaplate/ocio/shader?config=&space=&display=&view=&look=   the viewer's GLSL and lookup tables for a source
@@ -775,18 +775,18 @@ async def live_clear(request: web.Request) -> web.Response:
 
 
 async def cache_route(request: web.Request) -> web.Response:
-    """POST /paintaplate/cache {keep, clear}: the unused cache under the output folder (cache.py), in files and bytes;
-    removed when clear is true. keep: the folders of the plate the page shows."""
+    """POST /paintaplate/cache {keep, clear}: the unused cache in the output and input folders (cache.py), in files and
+    bytes; removed when clear is true. keep: what the page uses, the folders of the plate it shows, its plate and its uploads."""
     try:
         body = await request.json() if request.can_read_body else {}
         keep, clear = [k for k in body.get("keep") or [] if isinstance(k, str)], bool(body.get("clear"))
     except (ValueError, AttributeError, TypeError) as e:  # a malformed body is refused, never a server error
         return web.json_response({"error": str(e)}, status=400)
-    out = folder_paths.get_output_directory()
+    out, inp = folder_paths.get_output_directory(), folder_paths.get_input_directory()
     if clear:  # the walk and the removals leave ComfyUI's event loop free, as every route that touches files does
-        files, size = await asyncio.to_thread(cache.clear, out, keep)
+        files, size = await asyncio.to_thread(cache.clear, out, keep, inp)
     else:
-        found = await asyncio.to_thread(cache.unused, out, keep)
+        found = await asyncio.to_thread(cache.unused, out, keep, inp)
         files, size = len(found), sum(s for _, s in found)
     return web.json_response({"files": files, "bytes": size, "cleared": clear})
 

@@ -3,7 +3,7 @@
 // pure rules live in logic.mjs (tested in Node), canvas helpers in canvas.mjs, the frame cache in frames.mjs.
 
 import { bounds, blob, canvas, loadImage, snap, whiteOf } from "./canvas.mjs";
-import { cancel, cancelQuietly, connect, getSalt, hashHex, hashing, onPost, jobsNotRun, lastJob, loadWorkflows, objectInfo, onBack, onFree, onLog, onNotice, onStop, outputFile, outputFiles, outputText, post, run, setBuild, setSalt, upload, viewUrl, WF } from "./comfy.mjs";
+import { cancel, cancelQuietly, connect, forgetOutputs, getSalt, hashHex, hashing, onPost, jobsNotRun, lastJob, loadWorkflows, objectInfo, onBack, onFree, onLog, onNotice, onStop, outputFile, outputFiles, outputText, post, run, setBuild, setSalt, upload, viewUrl, WF } from "./comfy.mjs";
 import { Display } from "./display.mjs";
 import { DeepFrames, FrameCache, outgrows } from "./frames.mjs";
 import { XRAY_SIDE, XRAY_TEXT, alphaFromHalfs, tintPixels, xrayPlan } from "./xray.mjs";
@@ -157,10 +157,11 @@ const uploadGraphImage = async (c, edit, kind) => { // an image of the scene's C
   const b = await blob(c), h = (await hashHex(b)) || Date.now().toString(16);
   return upload(b, graphImageName(exportStem(), edit, kind, h), "");
 };
+const upName = (h) => `${h.slice(0, 32)}.png`; // an upload's name in paintaplate/up, from the hash of its content
 const uploadCanvas = async (c, name) => {
   const b = await blob(c), h = await hashHex(b);
   if (!h) return upload(b, `${S.plate.id}_${++S.ups}_${name}`, `paintaplate/${S.plate.id}`);
-  if (!S.uploaded.has(h)) S.uploaded.set(h, upload(b, `${h.slice(0, 32)}.png`, "paintaplate/up").catch((err) => { S.uploaded.delete(h); throw err; }));
+  if (!S.uploaded.has(h)) S.uploaded.set(h, upload(b, upName(h), "paintaplate/up").catch((err) => { S.uploaded.delete(h); throw err; }));
   return S.uploaded.get(h);
 };
 
@@ -511,7 +512,7 @@ const look = new Display({ onready: () => render(), onerror: (m) => log(`Error: 
 // first, each at the size the frame is shown, so the frames between the in and out points fit and the shot plays from memory.
 const CACHE_PREF = "paintaplate.cache";
 S.cache = (() => { try { const v = +localStorage.getItem(CACHE_PREF); return v >= CACHE_LEAST && v <= CACHE_MOST ? v : 0; } catch { return 0; } })(); // bytes, from the list or Custom…; 0: Auto
-const memoryText = (b) => (b >= 1e9 ? `${Math.round(b / 1e8) / 10} GB` : `${Math.round(b / 1e6)} MB`);
+const memoryText = (b) => (b >= 1e9 ? `${Math.round(b / 1e8) / 10} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const cacheBudget = () => (CACHE_MB ? CACHE_MB * 1e6 : S.cache || autoBudget({ host: location.hostname, profile: S.memoryProfile.name, deviceMemory: navigator.deviceMemory }));
 const planned = { key: "", rest: "", budget: 0, said: "", timer: 0, fit: null, shares: null };
 function planCaches() { // each cache's share and frame size, when the budget, the sources displayed or the in and out points change, or the view outgrows the frames
@@ -559,13 +560,20 @@ function planCaches() { // each cache's share and frame size, when the budget, t
 }
 function planSoon() { if (!planned.timer) planned.timer = setTimeout(() => { planned.timer = 0; planCaches(); }, 300); }
 async function clearCache() { // View > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
-  const keep = foldersIn([S.plate, [...S.renders.values()], S.edits]);
+  if (openCtl) return; // a plate that opens: its folder is named once it has opened
+  const p = S.plate, keep = p ? [...foldersIn([p, [...S.renders.values()], S.edits, `paintaplate/${p.id}`]), p.path, // its folders, its plate
+    ...[...S.uploaded.keys()].map((h) => `paintaplate/up/${upName(h)}`)] : []; // and this session's uploads, which its jobs may still read
   const ask1 = async (clear) => { const r = await post("/paintaplate/cache", { keep, clear }); if (!r.ok) throw new Error(await r.text()); return r.json(); };
   try {
     const found = await ask1(false);
     if (!found.files) return confirmed("No unused cache to clear.");
     if (!(await ask(`Clear ${memoryText(found.bytes)} of unused cache?`, "Yes, clear it", { enter: true, no: "No, cancel" }))) return;
-    confirmed(`Unused cache cleared: ${memoryText((await ask1(true)).bytes)}.`);
+    const done = await ask1(true);
+    // What remembers a job's outputs forgets the files that went: the page's outputs and, with no plate, its uploads; and
+    // ComfyUI's cache, which /free empties with the models, as its own Unload Models and Execution Cache does
+    forgetOutputs(); if (!p) S.uploaded.clear();
+    await post("/free", { unload_models: true, free_memory: true }).catch(() => {});
+    confirmed(`Unused cache cleared: ${memoryText(done.bytes)}. Models unloaded.`);
   } catch (err) { told(`Error: clearing the unused cache failed (${err.message})`, "Restart ComfyUI after an update of Paint a plate."); }
 }
 
@@ -4237,7 +4245,7 @@ const unpackStrokes = (saved, [W, H], from) => { // `from`: the scene's own work
 async function saveScene() { // on this ComfyUI: Open plate > Scenes opens it again, or downloads it
   const work = S.plate.work, blank = S.fluidBlank, { config, display, view, look: lk } = S.ocio;
   // a blank plate's scene keeps its fluid shot as History's first row: its keyframes, text prompt and seed (logic.sceneV7)
-  const scene = { ...SCENE, saved: new Date().toISOString(), build: S.build, folders: foldersIn([S.plate, S.renders.get(S.heroKey), S.edits.filter((e) => e.on)]), work, ocio: { config, display, view, look: lk },
+  const scene = { ...SCENE, saved: new Date().toISOString(), build: S.build, folders: foldersIn([S.plate, S.renders.get(S.heroKey), S.edits.filter((e) => e.on), `paintaplate/${S.plate.id}`]), work, ocio: { config, display, view, look: lk },
     plate: { path: S.plate.path, color_space: blank ? modelSpace() : S.plate.cs, name: S.plate.name },
     deliver: { ...S.deliver }, in: S.inPt, out: S.outPt,
     edits: S.edits.filter((e) => e.tool !== "fluid" || e.keys.length).map((e) => (e.tool === "fluid"
@@ -4801,7 +4809,7 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ["Wipe: next on the left", ",", () => stepWipe("left"), S.wipe === null], ["Wipe: next on the right", ".", () => stepWipe("right"), S.wipe === null], ["X-ray", "X", () => setXray(!S.xray), !p, S.xray], ["Full screen", "`", fullScreen, !p, !!fullFrom],
       ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
         ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
-      ["Clear unused cache…", "", clearCache, false, false],
+      ["Clear unused cache…", "", clearCache, !!openCtl, false],
       ["Playback statistics", "", toggleStats, false, S.stats],
       ["Log", "", () => $("#log-btn").click(), false, !$("#log").hidden]]],
     ["Help", [["Getting started", "", () => showHelp("start")], ["Keys", "?", () => showHelp("keys")], ["Models and licences", "", showModels]]],
