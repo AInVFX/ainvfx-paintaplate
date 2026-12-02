@@ -564,7 +564,7 @@ async function clearCache() { // View > Clear unused cache…: what no saved sce
   try {
     const found = await ask1(false);
     if (!found.files) return confirmed("No unused cache to clear.");
-    if (!(await ask(`Clear ${memoryText(found.bytes)} of unused cache? Saved scenes, exports and the plate on screen keep their files.`, "Yes, clear it", { enter: true, no: "No, cancel" }))) return;
+    if (!(await ask(`Clear ${memoryText(found.bytes)} of unused cache?`, "Yes, clear it", { enter: true, no: "No, cancel" }))) return;
     confirmed(`Unused cache cleared: ${memoryText((await ask1(true)).bytes)}.`);
   } catch (err) { told(`Error: clearing the unused cache failed (${err.message})`, "Restart ComfyUI after an update of Paint a plate."); }
 }

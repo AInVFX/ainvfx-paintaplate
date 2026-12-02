@@ -6,8 +6,7 @@ import json
 import urllib.request
 
 LISTED = "(name) => [...document.querySelectorAll('#scenes .scene .name')].some((e) => e.textContent === name)"
-CACHE = ("document.querySelector('#ask').open && document.querySelector('#ask-text').textContent"
-         ".endsWith('of unused cache? Saved scenes, exports and the plate on screen keep their files.')")
+CACHE = ("document.querySelector('#ask').open && /^Clear .+ of unused cache\\?$/.test(document.querySelector('#ask-text').textContent)")
 
 
 def saved(port):  # the scenes this ComfyUI lists
