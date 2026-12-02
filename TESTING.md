@@ -147,6 +147,7 @@ The other files of `tests/js`:
 | `docs3_estimates.test.mjs` | What a step announces at 960 x 512 before it ever ran (`logic.stepGuess`), against what it took on a 16 GB GPU, with « Fluid shot, full size » on a 96 GB GPU named outside with why; each step's model family read from its workflows (`logic.stepFamily`); SDR to HDR's steps paying LTX's load when they start cold (`logic.loadSeconds`) |
 | `upscale_chunks.test.mjs` | Upscale's chunks in one window (`logic.upscaleChunk`): every chunk full, none short at the window's end, two neighbours sharing three latent frames; one pass when the window holds in one chunk. The same cases as `tests/upscale_plate.py`'s `even_chunk`, so the page and the measuring tool cut a window alike |
 | `paths_outputs.test.mjs` | A file's folder enters the page written with « / » (`comfy.slashed`), from the history and from a job index record that ComfyUI on Windows wrote with « \ » |
+| `tidy_names.test.mjs` | A typed path's last part, cut at either separator (`logic.lastPart`): the name on the opening screen and the log's file name show the file's name for a path typed with « / » or « \ » |
 
 ## The page against the mock ComfyUI
 

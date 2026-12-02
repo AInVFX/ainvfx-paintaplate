@@ -1293,6 +1293,8 @@ export function matteShort(note) {
   return m && +m[1] * 2 < +m[2] ? `the paint's matte follows the object on ${m[1]} of ${m[2]} frames` : null;
 }
 
+// A typed path's last part, its file or folder name, cut at either separator: Windows takes « \ » as well as « / ».
+export const lastPart = (path) => String(path ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
 export function plateStem(file, sequence) {
   const base = String(file ?? "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
   return (sequence ? base.replace(/[._]?\d+$/, "") : base) || "plate";
