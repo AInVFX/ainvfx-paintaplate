@@ -907,6 +907,7 @@ function setFinish(opt, on) { // Finish's passes run on the render displayed, pl
   confirmed(on ? `Finish: ${opt.name} on.${opt.id === "hdr" ? "\n  Result: the plate and the new content regenerated in scene-linear values, fitted to the plate, then composited again.\n  Format: half-float EXR frames in ACES2065-1, in the viewer and in Export."
     : opt.id === "upscale" ? `\n  ${upscaleWhen()}` : ""}` : `Finish: ${opt.name} off.`, 1500);
   finishUI(); recompose(); stagesUI(); exportUI(); generateUI(); touch();
+  if (!on && shown && shown.key !== S.heroKey) shown.go = false; // a render that only the switch displayed, the plate alone's: its generation ends, so on again its steps wait for Generate (waits)
   const now = S.renders.get(S.heroKey); // a displayed step that the displayed render does not have: the latest result instead
   if (S.pass && S.pass !== "first" && !(now && passMovie(S.pass, now, previewOf(now), passSpaces(), upOf(now)))) { S.pass = null; showLatest(); stagesUI(); }
   else if (opt.id === "hdr" && now && !S.pass) finishLatest(on); // the same render, its result as the switch stands
@@ -933,11 +934,12 @@ function upscaleStale() {
   const st = S.stage;
   if (st && UP_IDS.has(st.id) && !upStands(st.sized)) cancel("export"); // Upscale's jobs are of the export's kind (upscalePart)
 }
-// SDR to HDR turned off, or other edits displayed, while one of its Finish steps runs: the step stops at once, as Upscale's do.
-// Its finished jobs stay in the job index (the plate's « Plate, HDR » among them), so it continues from them when asked again.
+// SDR to HDR turned off, or other edits displayed, while one of its Finish steps runs: the step stops at once, as Upscale's do,
+// whichever job it runs. Its finished jobs stay in the job index (the plate's « Plate, HDR » among them), so it continues from
+// them when asked again.
 function hdrStale() {
   const st = S.stage, def = st && STAGES.find((x) => x.id === st.id);
-  if (def?.hdr && !(hdrWanted() && S.piping?.key === S.heroKey)) cancel("hdr"); // SDR to HDR's jobs are of their own kind (hdrSteps, plateHdr)
+  if (def?.hdr && !(hdrWanted() && S.piping?.key === S.heroKey)) cancel("hdr", "export"); // SDR to HDR's own jobs (hdrSteps, plateHdr), and the export's parts that « Layer, HDR » fetches first
 }
 function latestUpscale(on = false) {
   const r = S.renders.get(S.heroKey);
