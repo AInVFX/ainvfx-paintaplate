@@ -12,7 +12,7 @@ COMFY_REF=${COMFY_REF:-$COMFY_PIN}
 LTX_REF=${LTX_REF:-$LTX_PIN}
 C="$W/ComfyUI"
 mkdir -p "$W"
-[ -d "$C" ] || git clone -q --filter=blob:none https://github.com/comfyanonymous/ComfyUI "$C"
+[ -d "$C" ] || git clone -q --filter=blob:none https://github.com/Comfy-Org/ComfyUI "$C"
 git -C "$C" checkout -q "$COMFY_REF"
 L="$C/custom_nodes/ComfyUI-LTXVideo"
 [ -d "$L" ] || git clone -q --filter=blob:none https://github.com/Lightricks/ComfyUI-LTXVideo "$L"

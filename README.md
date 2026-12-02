@@ -12,7 +12,7 @@
 
 **Contents:** [What it does](#what-it-does) · [What you need](#what-you-need) · [Install](#install) · [A first edit](#a-first-edit) · [Tips](#tips) · [When something goes wrong](#when-something-goes-wrong) · [How it works](#how-it-works) · [Questions from the community](#questions-from-the-community) · [Limits](#limits) · [Contributing](#contributing) · [Credits and licences](#credits-and-licences) · [Links](#links)
 
-Paint a plate is a visual effects tool that runs in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), on your own machine, with open weights only. A plate is the filmed shot that the effects go into. Paint on the first frame of a plate to erase, add or relight, watch the edit carry through the shot, and export it in the plate's own format, layers and untouched pixels. FLUX 3 Image Klein, Black Forest Labs' image model, makes the edit on the first frame in seconds. LTX 2.5, Lightricks' video model, extends it to the whole shot. Every untouched pixel of the result is identical to the plate.
+Paint a plate is a visual effects tool that runs in [ComfyUI](https://github.com/Comfy-Org/ComfyUI), on your own machine, with open weights only. A plate is the filmed shot that the effects go into. Paint on the first frame of a plate to erase, add or relight, watch the edit carry through the shot, and export it in the plate's own format, layers and untouched pixels. FLUX 3 Image Klein, Black Forest Labs' image model, makes the edit on the first frame in seconds. LTX 2.5, Lightricks' video model, extends it to the whole shot. Every untouched pixel of the result is identical to the plate.
 
 ## What it does
 
@@ -216,7 +216,7 @@ Contributions are welcome. Fork the repository, make your change on a branch, an
 Paint a plate builds on the work of others:
 
 - **[OpenRV](https://github.com/AcademySoftwareFoundation/OpenRV)** (Academy Software Foundation). The viewer follows it: colour tools, keys, wipe and Colour Inspector. **[OpenColorIO](https://github.com/AcademySoftwareFoundation/OpenColorIO)** does the colour.
-- **[ComfyUI](https://github.com/comfyanonymous/ComfyUI)** runs every step, with **[ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo)** by Lightricks.
+- **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)** runs every step, with **[ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo)** by Lightricks.
 - **The models**, each under its own licence:
 
 | Model | What it does here | Licence |
