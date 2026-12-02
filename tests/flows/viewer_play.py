@@ -66,11 +66,11 @@ def run(browser, port, U):
     U.check(bool(m) and int(m.group(1)) >= 3 and "draw " in stats and any(stats in line for line in lines(page)) and page.evaluate(f"{VIEW}.play") == "",
             f"a pause writes one line of statistics in the log: {stats}")
 
-    # 4. View > Cache memory sets the budget and keeps it; View > Playback statistics turns the line off
-    U.menu(page, "View", "Cache memory", "512 MB")
+    # 4. Edit > Cache memory sets the budget and keeps it; View > Playback statistics turns the line off
+    U.menu(page, "Edit", "Cache memory", "512 MB")
     page.wait_for_function("localStorage.getItem('paintaplate.cache') === '512000000'", timeout=5000)
-    planned = U.until(page, f"{PLAN}.includes('512 MB (View > Cache memory)')", 10000)
-    U.check(planned, f"View > Cache memory sets the budget and keeps it for the next session: {plan_line(page)[:70]}")
+    planned = U.until(page, f"{PLAN}.includes('512 MB (Edit > Cache memory)')", 10000)
+    U.check(planned, f"Edit > Cache memory sets the budget and keeps it for the next session: {plan_line(page)[:70]}")
     page.click("#view", button="right")  # a ticked entry: U.menu finds an entry by its exact name, without a tick
     page.locator("#ctx li.group > span:first-child", has_text=re.compile("^View$")).first.hover()
     page.locator("#ctx li", has_text="Playback statistics").last.click()

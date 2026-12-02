@@ -34,7 +34,7 @@ const Q = new URLSearchParams(location.search);
 // FLUX 3 Image Klein: a quick pass at EDIT_SIDE, then a full-size pass that refines it with a light denoise
 const QUICK = { steps: 16, denoise: 1, feather: 6, sigma: 3 }; // 16: the official distilled setting, 1.8 s at 768 on an RTX PRO 6000
 const FULL = { steps: +Q.get("refine") || 8, denoise: 0.35, feather: 12, sigma: 6 };
-const CACHE_MB = +Q.get("cache") || 0; // ?cache=<MB>, for the tests: the memory budget of the frame caches. Without it, View > Cache memory decides (Auto by default)
+const CACHE_MB = +Q.get("cache") || 0; // ?cache=<MB>, for the tests: the memory budget of the frame caches. Without it, Edit > Cache memory decides (Auto by default)
 const DEEP_MB = +Q.get("deep") || 0; // ?deep=<MB>, for the tests: each full-precision cache's own budget (an image sequence in its own values, 3 MB a frame at 960 x 540). Without it, a share of the cache budget
 const NATIVE_SIDE = 4096; // the long side the viewer draws a plate at, at most: the frames route's limit and the pipeline's movies'
 const INSPECT_MS = 60; // the colour inspector reads at most one pixel per this many ms from /paintaplate/pixel
@@ -508,7 +508,7 @@ const deep = deepOf(plateVid), deepShot = deepOf(shotVid); // full precision: an
 const look = new Display({ onready: () => render(), onerror: (m) => log(`Error: ${m}`) }); // the viewer's OCIO, as in RV
 
 // One memory budget for every cache of decoded frames, as RV's look-ahead cache has one (frames.mjs: autoBudget, cachePlan).
-// View > Cache memory sets it and the next session keeps it; Auto by default. The caches of the sources displayed share it
+// Edit > Cache memory sets it and the next session keeps it; Auto by default. The caches of the sources displayed share it
 // first, each at the size the frame is shown, so the frames between the in and out points fit and the shot plays from memory.
 const CACHE_PREF = "paintaplate.cache";
 S.cache = (() => { try { const v = +localStorage.getItem(CACHE_PREF); return v >= CACHE_LEAST && v <= CACHE_MOST ? v : 0; } catch { return 0; } })(); // bytes, from the list or Custom…; 0: Auto
@@ -532,7 +532,7 @@ function planCaches() { // each cache's share and frame size, when the budget, t
   // The line names each source and its frames in memory, once per plate: a change of the step displayed alone keeps the
   // plan, and its line names that step (shotLabel); a source displayed comes first, as the plan reads them
   const say = (shares) => {
-    const why = CACHE_MB ? "set in the address" : S.cache ? "View > Cache memory" : "Auto"; // the memory profile's line names the GPU
+    const why = CACHE_MB ? "set in the address" : S.cache ? "Edit > Cache memory" : "Auto"; // the memory profile's line names the GPU
     const said = cacheLine(memoryText(budget), why, [...sources].sort((x, y) => Number(!!y.show) - Number(!!x.show)).map((s) => ({ name: s.name, kind: s.kind, frames, show: s.show, movie: s.movie, ...shares[s.id] })));
     if (planned.plate !== S.plate) Object.assign(planned, { plate: S.plate, saidAll: new Set() }); // each plan is said once per plate opened
     planned.named = JSON.stringify(sources.map((s) => s.name));
@@ -559,7 +559,7 @@ function planCaches() { // each cache's share and frame size, when the budget, t
   cacheUI();
 }
 function planSoon() { if (!planned.timer) planned.timer = setTimeout(() => { planned.timer = 0; planCaches(); }, 300); }
-async function clearCache() { // View > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
+async function clearCache() { // Edit > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
   if (openCtl) return; // a plate that opens: its folder is named once it has opened
   const p = S.plate, keep = p ? [...foldersIn([p, [...S.renders.values()], S.edits, `paintaplate/${p.id}`]), p.path, // its folders, its plate
     ...[...S.uploaded.keys()].map((h) => `paintaplate/up/${upName(h)}`)] : []; // and this session's uploads, which its jobs may still read
@@ -577,7 +577,7 @@ async function clearCache() { // View > Clear unused cache…: what no saved sce
   } catch (err) { told(`Error: clearing the unused cache failed (${err.message})`, "Restart ComfyUI after an update of Paint a plate."); }
 }
 
-function customCache() { // View > Cache memory > Custom…: a size in MB or GB; the next session keeps it
+function customCache() { // Edit > Cache memory > Custom…: a size in MB or GB; the next session keeps it
   ask("Memory for the frames the viewer keeps, in MB or GB.", "Set this size", { no: "Keep the current size", field: { value: S.cache ? memoryText(S.cache) : "", placeholder: "2 GB" } }).then((typed) => {
     if (typed === false) return;
     const bytes = memoryBytes(typed);
@@ -585,7 +585,7 @@ function customCache() { // View > Cache memory > Custom…: a size in MB or GB;
     else stopped(`Cache memory not changed: "${typed.trim()}" is not a size from ${memoryText(CACHE_LEAST)} to ${memoryText(CACHE_MOST)}.`, "Type a size such as 2 GB.");
   });
 }
-function setCache(bytes) { // View > Cache memory; 0 is Auto
+function setCache(bytes) { // Edit > Cache memory; 0 is Auto
   S.cache = bytes;
   try { localStorage.setItem(CACHE_PREF, String(bytes)); } catch { /* private browsing: the setting lasts for this session */ }
   planCaches();
@@ -4789,7 +4789,10 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ...(HDR_ON ? [["Finish: SDR to HDR", "", () => { openFinish(true); askFinish(FINISH[0], !S.deliver.hdr); }, !p || !S.hdrReady || holdsHdr(p.spec, p.headroom), !!p && !!S.deliver.hdr]] : []),
       ["Finish: Upscale", "", () => { openFinish(true); askFinish(FINISH.find((o) => o.id === "upscale"), !S.deliver.upscale); }, !p || !S.upscaleReady, !!p && !!S.deliver.upscale],
       ["Render in full", "", renderInFull, !S.renders.get(S.heroKey)?.donor], ["Stop generating", "Esc", stopGenerating, !generating()],
-      ["Deselect", "Esc", () => select(null), !S.selected]]],
+      ["Deselect", "Esc", () => select(null), !S.selected], "-",
+      ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
+        ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
+      ["Clear unused cache…", "", clearCache, !!openCtl, false]]],
     ["Tools", [["Paint", "P", () => pickTool("paint"), !p, S.tool === "paint" && !S.rub], ["Clean", "C", () => pickTool("erase"), !p || (keying() && !fluidEdit().patch), S.tool === "erase" && !S.rub],
       ["Light", "L", () => pickTool("light"), !p || (keying() && !fluidEdit().patch), S.tool === "light" && !S.rub], ["Eraser", "E", () => setRub(!S.rub), !p, S.rub], ["Pick a colour", "I", () => pickColor(), !p, !!S.picking],
       ["Colours…", "S", openColours, !p, $("#colours").open], ["Text prompt…", "T", openWords, !p], "-",
@@ -4807,9 +4810,6 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ["2:1", "2", () => pixelZoom(2), !p], ["4:1", "4", () => pixelZoom(4), !p], ["1:2", "Shift+2", () => pixelZoom(1 / 2), !p], ["1:4", "Shift+4", () => pixelZoom(1 / 4), !p],
       ["Colour Inspector", "F5", toggleInspector, !p, S.inspect.on], ["Wipe", "F6", () => setWipe(S.wipe === null), !p, S.wipe !== null],
       ["Wipe: next on the left", ",", () => stepWipe("left"), S.wipe === null], ["Wipe: next on the right", ".", () => stepWipe("right"), S.wipe === null], ["X-ray", "X", () => setXray(!S.xray), !p, S.xray], ["Full screen", "`", fullScreen, !p, !!fullFrom],
-      ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
-        ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
-      ["Clear unused cache…", "", clearCache, !!openCtl, false],
       ["Playback statistics", "", toggleStats, false, S.stats],
       ["Log", "", () => $("#log-btn").click(), false, !$("#log").hidden]]],
     ["Help", [["Getting started", "", () => showHelp("start")], ["Keys", "?", () => showHelp("keys")], ["Models and licences", "", showModels]]],

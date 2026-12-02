@@ -1,4 +1,4 @@
-"""View > Clear unused cache… (cache.py). A paint renders to its full-size composite and is saved as a scene; a second
+"""Edit > Clear unused cache… (cache.py). A paint renders to its full-size composite and is saved as a scene; a second
 paint renders a second version. The page loads again, so no plate is on screen: the dialog says how much it clears, Yes
 clears the second version's files, and the saved scene then opens with every job from the job index."""
 
@@ -31,7 +31,7 @@ def run(browser, port, U):
     page.reload()
     page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ready')", timeout=60000)
     page.evaluate(U.WATCH)
-    U.menu(page, "View", "Clear unused cache…")
+    U.menu(page, "Edit", "Clear unused cache…")
     page.wait_for_function("document.querySelector('#ask').open", timeout=10000)
     asked, buttons = page.text_content("#ask-text"), (page.text_content("#ask-no"), page.text_content("#ask-yes"))
     page.click("#ask-yes")

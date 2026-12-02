@@ -106,9 +106,9 @@ test("the frame cache's line of the log: the budget and where it comes from, the
   const line = viewerFrames.cacheLine;
   assert.equal(line("512 MB", "Auto", [{ name: "Plate", fits: 121, frames: 121, width: 960, height: 512, show: true, movie: [960, 512] }]),
     "Frame cache, 512 MB (Auto). Plate: all 121 frames in memory, full size (960 x 512).");
-  assert.equal(line("512 MB", "View > Cache memory", [{ name: "Plate, upscaled", fits: 121, frames: 121, width: 1366, height: 774, show: true, shrunk: true, movie: [1920, 1088] },
+  assert.equal(line("512 MB", "Edit > Cache memory", [{ name: "Plate, upscaled", fits: 121, frames: 121, width: 1366, height: 774, show: true, shrunk: true, movie: [1920, 1088] },
     { name: "Plate", fits: 0, frames: 121, width: 960, height: 544, movie: [1920, 1088] }]),
-    "Frame cache, 512 MB (View > Cache memory). Plate, upscaled: all 121 frames in memory, reduced size (1366 x 774).", "only the sources that hold frames");
+    "Frame cache, 512 MB (Edit > Cache memory). Plate, upscaled: all 121 frames in memory, reduced size (1366 x 774).", "only the sources that hold frames");
   assert.equal(line("1 GB", "Auto", [{ name: "Plate", fits: 121, frames: 121, width: 1472, height: 828, show: true, movie: [1920, 1080] }]),
     "Frame cache, 1 GB (Auto). Plate: all 121 frames in memory, reduced size (1472 x 828).");
   assert.equal(line("8 MB", "set in the address", [{ name: "Plate", fits: 3, frames: 49, width: 960, height: 528, show: true, movie: [1280, 704] }, { name: "Composite, full size", kind: "EXR", fits: 1, frames: 1250, width: 960, height: 528, movie: [960, 528] }]),
