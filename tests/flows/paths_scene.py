@@ -29,7 +29,7 @@ def scene(browser, port, U, backslash=False):
     U.open_scene(page, name)
     page.wait_for_function("window.__lines.some((t) => t.startsWith('Scene opened'))", timeout=120000)
     opened = next(t for t in page.evaluate("window.__lines") if t.startswith("Scene opened"))
-    U.check(opened.startswith("Scene opened: 1 edit with its seed and caption. "), f"the scene's line agrees with its one edit: {opened!r}")
+    U.check(opened == "Scene opened: 1 edit found. Reusing existing caches when available.", f"the scene's line agrees with its one edit: {opened!r}")
     U.wait_log(page, U.added_line(("Plate, HDR: from the job index", "Plate, HDR: done in")), 120000, "SDR to HDR of the scene opened again")
     U.settled(page)
     grew, lines = U.added(page, STEPS), page.evaluate("window.__lines")
