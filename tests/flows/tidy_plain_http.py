@@ -3,9 +3,9 @@ and crypto.randomUUID away before the page loads, as such a page lacks them. The
 job index is off, why, and what to do. A plate opens and a Paint runs to its end: its images are uploaded under names of their
 own, and no job is looked up in the job index or written to it (comfy.hashing)."""
 HIDE = "delete Crypto.prototype.subtle; delete Crypto.prototype.randomUUID;"
-LINE = ("Warning: job index off on this page: every job runs, and none is kept for a later session.\n"
-        "  The browser lets the page make the job index's keys only through https or on the machine that runs ComfyUI.\n"
-        "  Open the page on that machine, or through https, to reuse results.")
+LINE = ("Warning: job index off on this page: job cache is disabled.\n"
+        "  The browser supports job caching only through https or on the machine that runs ComfyUI.\n"
+        "  Open the page on that machine, or through https, to enable caching.")
 
 
 def run(browser, port, U):
