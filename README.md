@@ -172,6 +172,7 @@ Paint a plate is a web page that ComfyUI serves, with a pack of 16 nodes. Each s
 - Upscale runs again with each new render. At 3840 x 2160, for 121 frames, it takes about 46 min for Paint or Clean on a 16 GB GPU, 23 min for the result alone, and about 14 min on a 96 GB GPU.
 - On a 16 GB GPU, one pass of Upscale holds 25 frames at 3840 x 2160 and 121 frames at 1920 x 1080. A longer shot runs in passes and windows, with overlapped frames where they blend.
 - On a 16 GB GPU, Upscale above 2K on the long side can run out of VRAM.
+- Over plain http from another machine, the job index is off, so every job runs and none is kept for a later session: open the page on the machine that runs ComfyUI, or through https.
 
 **Export**
 
