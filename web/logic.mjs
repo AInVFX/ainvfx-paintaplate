@@ -1894,15 +1894,20 @@ export function timelineClass(steps, { running = true } = {}) {
   if (has("full") ? !due("full") : has("finish") && !due("finish")) return "ready";
   return running && has("preview") && !due("preview") ? "final" : "";
 }
+// What Enter runs while Finish's passes wait for it, by their names: the Render panel's line, and the status line as a switch turns on
+export const enterRuns = (passes) => `Press Enter to run ${passes.join(" and ")}.`;
 // The line names the class at work and the time until that class is done: « preview », « full size », then « finish ». At
 // the end it says what is ready, so a full size that is made is never announced again while Finish runs. A time left only
-// while the render displayed runs (`running`): before Enter, or once it stops, the line says what is made, or nothing.
+// while the render displayed runs (`running`): before Enter, or once it stops, the line says what is made, or nothing, then
+// what Enter runs while Finish's passes wait for it (`waiting`, their names).
 // `steps`: each planned step's class, whether it is done, and its seconds left; busy: one of them runs now.
-export function renderStatus(steps, { exporting = false, exported = false, busy = false, running = true } = {}) {
+export function renderStatus(steps, { exporting = false, exported = false, busy = false, running = true, waiting = [] } = {}) {
   const due = (...cls) => steps.filter((s) => cls.includes(s.cls) && !s.done), has = (cls) => steps.some((s) => s.cls === cls);
   const say = (name, list) => { const t = list.reduce((a, s) => a + s.left, 0); return t ? `${name} ${secs(t)}` : busy ? `${name} almost ready` : ""; };
+  const made = has("finish") && !due("finish").length ? "finish ready" : has("full") && !due("full").length ? "full size ready" : "";
+  if (!running && waiting.length) return `${made ? `${made}. ` : ""}${enterRuns(waiting)}`;
   if (exported) return "exported";
-  if (!running) return has("finish") && !due("finish").length ? "finish ready" : has("full") && !due("full").length ? "full size ready" : "";
+  if (!running) return made;
   if (exporting) return say("export", due("preview", "full", "finish", "export"));
   for (const [cls, name] of [["preview", "preview"], ["full", "full size"], ["finish", "finish"]]) if (due(cls).length) return say(name, due(cls));
   return has("finish") ? "finish ready" : has("full") ? "full size ready" : "";

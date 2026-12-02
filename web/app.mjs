@@ -24,7 +24,7 @@ import { CACHE_CHOICES, PlayStats, autoBudget, cacheLine, cachePlan, nearSize, s
 import { readBack } from "./canvas.mjs"; // the viewer: a few pixels of the view, read without moving it off the GPU
 import { deepStopped } from "./logic.mjs"; // the viewer: the full-precision frames' failure, in red
 import { hdrAfterComposite } from "./logic.mjs"; // the render: SDR to HDR on the composite's elements, after it
-import { renderStatus, stepClasses } from "./logic.mjs"; // the Render panel's status line and its planned steps
+import { enterRuns, renderStatus, stepClasses } from "./logic.mjs"; // the Render panel's status line, what Enter runs, and its planned steps
 
 const $ = (q) => document.querySelector(q);
 const $$ = (q) => [...document.querySelectorAll(q)];
@@ -914,15 +914,14 @@ function setFinish(opt, on) { // Finish's passes run on the render displayed, pl
   if (opt.id === "hdr") { upscaleStale(); hdrStale(); } // a running step of either pass that no longer stands stops
   if (on) waitLine(`Finish: ${opt.name} on.`);
 }
-// A Finish switch turned on, or another size, while nothing generates: Finish's steps wait in the Render panel (waits), and the
-// status line says what Generate runs and about how long. The plate alone has no render before Generate (want).
+// A Finish switch turned on, or another size, while nothing generates: Finish's steps wait in the Render panel (waitingSteps),
+// whose line says what Enter runs for as long as they wait; the status line says it once, with the switch, in the same words.
+// The plate alone has no render before Generate (want).
 function waitLine(what) {
   const r = S.renders.get(S.heroKey), alone = !r && plateAlone(S.heroKey) && !fluidOnly();
   const skip = r ? plan(r, r.active).skip : alone ? plan({ key: S.heroKey }, []).skip : null;
-  const steps = skip ? stepsOf(skip).filter((st) => ofFinish(st) && (alone || waits(r, st))) : [];
-  if (!steps.length) return;
-  const passes = finishNames(steps);
-  status(`${what} Generate runs ${passes.length > 1 ? passes.join(" and ") : "it"}${alone ? " on the plate" : ""}: about ${span(steps.reduce((a, st) => a + estimate(st.id, skip), 0))}.`, "hint");
+  const steps = skip ? waitingSteps(r, skip) : [];
+  if (steps.length) status(`${what} ${enterRuns(finishNames(steps))}`, "hint");
 }
 // Upscale turned on or off, or another size: the player shows the latest result, unless a step of the plate's size is pinned
 // One of Upscale's steps stands while its render is displayed, with Upscale on, on the stage and at the size the step works at
@@ -3052,6 +3051,9 @@ const upscaled = (r) => !!upLast(r) && doneOf(r, upLast(r)) !== undefined; // Up
 const ofFinish = (st) => !!(st.hdr || st.up);
 const waits = (r, st) => ofFinish(st) && !r.go && doneOf(r, st) === undefined && !(S.wantDownload && r.key === S.heroKey); // a Finish step not made yet
 const finishNames = (steps) => FINISH.filter((o) => steps.some((st) => (o.id === "upscale" ? st.up : st.hdr))).map((o) => o.name); // the Finish passes these steps belong to
+// The Finish steps that wait for Enter: on the render displayed, when it has not failed (waits), or every one of the plate
+// alone's, which has no render before Generate (want). `skip`: the render's plan
+const waitingSteps = (r, skip) => stepsOf(skip).filter((st) => ofFinish(st) && (r ? !r.failed && waits(r, st) : plateAlone(S.heroKey)));
 const fullSizeMade = (r) => !!r?.review && STAGES.every((st) => !(st.hdr || st.up) || r.skip?.has(st.id) || doneOf(r, st) !== undefined); // the result is made: the composite, then each of Finish's steps the render plans
 S.took = {}; // measured seconds per step, for this plate: the next estimates use them
 let stepSeq = 0; // the order in which steps finish, kept per render (store.at): the Render panel lists them so (stepsInOrder)
@@ -3927,7 +3929,7 @@ function stagesUI() {
   // the status line: the class of steps at work, the preview, the full size or Finish, and the time until it is done (logic.renderStatus)
   const due = stepsOf(skip, !!S.wantDownload), cls = stepClasses(due);
   $("#render-left").textContent = renderStatus(due.map((st) => ({ cls: cls[st.id], done: doneOf(r, st) !== undefined, left: stepSecs(st, skip, before[st.id]) })),
-    { exporting: !!S.wantDownload, exported: !!r?.exported, busy: S.stage?.key === S.heroKey, running: runsNow(r, due) });
+    { exporting: !!S.wantDownload, exported: !!r?.exported, busy: S.stage?.key === S.heroKey, running: runsNow(r, due), waiting: finishNames(waitingSteps(r, skip)) });
   timelineBar();
 }
 
