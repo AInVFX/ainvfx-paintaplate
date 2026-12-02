@@ -3125,7 +3125,7 @@ async function step(r, id, work, store = r) { // run one step of a render, timed
   const t0 = performance.now(), before = familyNow(), notRun = jobsNotRun(), label = labelOf(STAGES.find((x) => x.id === id), r);
   let guess = Math.round(estimate(id, r.skip, before));
   const stage = S.stage = { key: r.key, id, progress: 0, t0, first: null, last: null, sized: UP_IDS.has(id) ? upKey(r) : null, page3Before: before, // first, last: [seconds since t0, progress] at the sampler's first and latest step; sized: the size one of Upscale's steps works at; page3Before: the family loaded as it started
-    posted: false, left: 1, announce: () => log(`Render v${r.v}: ${label}: about ${span(guess = Math.round(estimate(id, r.skip, before, stage.left)))}.`) }; // logged as its first job is posted (onPost), for the work left then: left, the share of Upscale's windows that the job index has not answered (upscalePart)
+    posted: false, left: 1, announce: () => { guess = Math.round(estimate(id, r.skip, before, stage.left)); log(`Render v${r.v}: ${label}: about ${span(guess)}.`); } }; // logged as its first job is posted (onPost), for the work left then: left, the share of Upscale's windows that the job index has not answered (upscalePart)
   stagesUI();
   const progress = (f) => {
     if (S.stage !== stage) return;

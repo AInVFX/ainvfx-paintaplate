@@ -843,7 +843,7 @@ export function upscaleCustom(text, width, height) {
   const m = String(text ?? "").trim().match(/^\d+$/), px = m ? +m[0] : 0;
   return px >= UPSCALE.least && px <= UPSCALE.most[0] ? { side: width >= height ? "width" : "height", px } : null;
 }
-// The ask a scene holds under deliver.upscale: true, a scene saved before sizes, asks for the default; false when off.
+// The ask a scene holds under deliver.upscale: true, a scene saved before sizes, asks for the largest size (UPSCALE_ASK); false when off.
 export function upscaleAskOf(saved) {
   if (saved === true) return UPSCALE_ASK;
   const ok = saved && typeof saved === "object" && ["long", "width", "height"].includes(saved.side) && Number.isInteger(saved.px) && saved.px > 0;
