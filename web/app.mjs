@@ -2190,7 +2190,7 @@ function queue(fn) { // one edit at a time, in order. A stop, and the Enter that
   S.chain = S.chain.then(() => (epoch === S.viewEpoch ? fn() : undefined)).catch(quiet).finally(() => { S.queued--; touch(); });
 }
 
-const UP_TO_DATE = "The result is up to date. Press Ctrl+Enter to try another seed."; // Enter on a selected edit that nothing changed
+const UP_TO_DATE = "The result is up to date. Press Ctrl+Enter to try another seed."; // Enter on a selected edit, or keyframes, that nothing changed, with nothing waiting
 function heldFor(edit) { // an edit that stops for the person's words (an object's name, other words) stays selected: they go to it, then Enter
   if (S.draft) return; // strokes in progress keep the field and their words
   S.selected = edit;
@@ -2198,24 +2198,24 @@ function heldFor(edit) { // an edit that stops for the person's words (an object
 }
 const PAINT_FIRST = "Paint on the first frame, then press Enter."; // Enter with nothing painted and no edit selected
 
-function launch(edit, another = false) { // Generate: the edit on the first frame, then its shot. A result it already has is used again. `another`: an edit already in History starts again with another seed
+function launch(edit, another = false) { // Generate: the edit on the first frame, then its shot. A result it already has is used again, and launch returns the line that says so (enter). `another`: an edit already in History starts again with another seed
   if (S.draft === edit) S.draft = null;
   clearTimeout(S.prefetchTimer);
   if (!edit.strokes.length && !edit.keys?.length) return generateUI();
   takeInputs(edit);
   if (another && S.edits.includes(edit)) edit.seed = (Math.random() * 2 ** 31) | 0;
-  if (edit.tool === "fluid" && edit.state === "done" && edit.made === recordOf(edit)) { leaveKeys(); return hud(UP_TO_DATE, 3000); } // made, or being made
+  if (edit.tool === "fluid" && edit.state === "done" && edit.made === recordOf(edit)) { leaveKeys(); return UP_TO_DATE; } // made, or being made
   if (!S.edits.includes(edit)) S.edits.push(edit);
   edit.launched = performance.now();
   S.selected = null; // made: no edit stays selected, so the next strokes and words start a new edit; the pencil selects one again
   $("#prompt").value = "";
   S.peek = null;
   if (reuse(edit)) {
-    if (edit.tool === "fluid") { log(`Fluid shot v${edit.version}: reused, already made from the same keyframes, text prompt and seed.`); hud(UP_TO_DATE, 3000); leaveKeys(); }
-    else { log(`Edit ${num(edit)}: unchanged, result reused.`); hud(`Edit ${num(edit)}: unchanged, result reused. Press Ctrl+Enter to try another seed.`, 3000); }
+    if (edit.tool === "fluid") { log(`Fluid shot v${edit.version}: reused, already made from the same keyframes, text prompt and seed.`); leaveKeys(); }
+    else log(`Edit ${num(edit)}: unchanged, result reused.`);
     recompose(); historyUI(); render(); timelineUI();
     queueWaiting(() => queue(regenerateDependents));
-    return;
+    return edit.tool === "fluid" ? UP_TO_DATE : `Edit ${num(edit)}: unchanged, result reused. Press Ctrl+Enter to try another seed.`;
   }
   if (edit.refused?.record === recordOf(edit)) { // refused at the check's question and unchanged since: it stays as « No » left it
     Object.assign(edit, { state: "failed", left: true });
@@ -4788,8 +4788,8 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
     ["Help", [["Getting started", "", () => showHelp("start")], ["Keys", "?", () => showHelp("keys")], ["Models and licences", "", showModels]]],
   ];
   const f = fluidEdit();
-  if (f && keying()) groups.splice(2, 0, ["Fluid", [["Generate", "Enter", () => launch(f), !f.keys.length],
-    ["Try another seed", "Ctrl+Enter", () => launch(f, true), !f.keys.length], "-",
+  if (f && keying()) groups.splice(2, 0, ["Fluid", [["Generate", "Enter", () => enter(false), !f.keys.length],
+    ["Try another seed", "Ctrl+Enter", () => enter(true), !f.keys.length], "-",
     ["Copy keyframe", "Ctrl+C", copyKey, !keyHere()], ["Paste keyframe", "Ctrl+V", pasteKey, !S.clip], ["Delete keyframe", "Delete", () => deleteKey(), !keyHere()], "-",
     ["Previous keyframe", "Alt+Left", () => jumpKey(-1)], ["Next keyframe", "Alt+Right", () => jumpKey(1)]]]);
   return groups;
@@ -5299,17 +5299,18 @@ addEventListener("blur", () => { if (eraserKey) { eraserKey.dragged = true; rele
 function enter(another) { // Generate (Enter): the edit in progress, then its shot; nothing already made runs again. Ctrl+Enter: another seed
   const resumed = S.halted;
   S.halted = false; // a stop (Esc) lasts until Enter
-  if (keying()) return launch(fluidEdit(), another); // a fluid shot's keyframes: Generate makes its shot, Ctrl+Enter with another seed
-  if (S.draft) return launch(S.draft, another); // Ctrl+Enter on a stopped or reopened edit: another seed
+  const edit = keying() ? fluidEdit() : S.draft, busy = !!(S.running || S.queued); // a fluid shot's keyframes, or strokes in progress; busy: read before launch queues the edits above an unchanged one
+  const same = edit && launch(edit, another); // unchanged, it keeps its result and launch returns the line that says so: Enter goes on with the render displayed
+  if (edit && !same) return;
   if (resumed) queueWaiting(); // the viewer: with no edit in progress, the edits that waited at the stop run before the render goes on
   if (another) { const target = S.selected ?? S.edits.at(-1); if (target) again(target); return; }
-  if (resumed || renderPending()) { // a stopped, failed or waiting render goes on, Finish's steps with it
+  if (resumed || renderPending(busy)) { // a stopped, failed or waiting render goes on, Finish's steps with it
     const r = S.renders.get(S.heroKey) ?? (plateAlone(S.heroKey) ? want(S.heroKey, true) : null), next = r && !resumed ? finishNext(r) : [];
     if (r) { r.failed = null; r.go = true; }
     touch(0);
     return hud(resumed ? "Generating again from where it stopped." : next.length ? `${next.join(" and ")} ${next.length > 1 ? "start" : "starts"} now.` : "The shot renders now.", 2000);
   }
-  hud(S.selected ? UP_TO_DATE : PAINT_FIRST, 3000);
+  hud(same || (S.selected ? UP_TO_DATE : PAINT_FIRST), 3000);
 }
 
 function finishNext(r) { // the Finish passes whose steps are all that a render has left to make: what Generate starts
@@ -5317,17 +5318,18 @@ function finishNext(r) { // the Finish passes whose steps are all that a render 
   return left.length && left.every(ofFinish) ? finishNames(left) : [];
 }
 const finishWaits = (r) => !r.go && stepsOf(plan(r, r.active).skip).some((st) => waits(r, st));
-function renderPending() { // the render of the edits displayed failed, never started, or has Finish steps that wait: Generate starts it
-  const r = S.renders.get(S.heroKey);
+// The render of the edits displayed failed, never started, or has Finish steps that wait: Generate starts it, unless keyframes
+// that changed come first, or an edit at work (`busy`) brings its own render. Keyframes displayed and unchanged leave it to start.
+function renderPending(busy = !!(S.running || S.queued)) {
+  const r = S.renders.get(S.heroKey), f = keying() ? fluidEdit() : null;
   if (S.halted && S.edits.some((e) => e.on && e.state === "queued")) return true; // the viewer: under a stop an edit waits for its turn, and Generate runs it (queueWaiting)
-  return !!S.plate && !keying() && !!S.heroKey && !S.running && !S.queued && (S.halted || (r ? !!r.failed || finishWaits(r) : !S.piping));
+  return !!S.plate && (!f || f.made === fluidSig()) && !!S.heroKey && !busy && (S.halted || (r ? !!r.failed || finishWaits(r) : !S.piping));
 }
 
-function generateUI() { // the Generate button is live when Enter has something to start
+function generateUI() { // the Generate button is live when Enter has something to start (enter)
   const b = $("#generate"), f = keying() ? fluidEdit() : null;
   const working = !!(S.running || S.queued || S.piping);
-  const todo = !S.plate ? false : f ? S.fluidReady && f.keys.length > 0 && f.made !== fluidSig()
-    : (!!S.draft && painted(S.draft) > 0) || renderPending();
+  const todo = !!S.plate && ((f ? S.fluidReady && f.keys.length > 0 && f.made !== fluidSig() : !!S.draft && painted(S.draft) > 0) || renderPending());
   b.disabled = !todo;
   b.textContent = working && !todo ? "Generating…" : "Generate";
   $("#stop").hidden = !generating(); // Stop, beside Generate, while anything generates: what Esc stops

@@ -1,9 +1,13 @@
 """A Finish switch waits for Generate on a made edit, as on a plate with no edit (fix4_finish_plate). Over a Paint whose render is
 made, SDR to HDR turned on adds its three steps in grey, with their estimates, posts no job, and the status line says what
-Generate runs: Generate runs them. Upscale turned on then waits in the same way, until Generate runs its steps on SDR to HDR's set."""
+Generate runs: Enter runs them, with the Paint selected by its pencil. Upscale turned on then waits in the same way. The Paint's
+words changed and set back make a draft that changes nothing: one Enter runs Upscale's steps on SDR to HDR's set, makes the Paint
+no second time, and offers no other seed."""
 ROWS = "els => els.map((e) => [e.querySelector('.name').textContent, e.querySelector('.time').textContent, e.className])"
 RESTS = "['full size ready', 'finish ready'].includes(document.querySelector('#render-left').textContent)"
 HDR = ["Plate, HDR", "Layer, HDR", "Composite, HDR"]
+HUDS = """() => { window.__huds = []; const hud = document.querySelector('#hud');
+  new MutationObserver(() => window.__huds.push(hud.textContent)).observe(hud, { childList: true, characterData: true, subtree: true }); }"""  # every line the HUD shows from now on
 
 
 def run(browser, port, U):
@@ -24,7 +28,11 @@ def run(browser, port, U):
     U.check(len(posted) == made and waiting() == HDR and page.is_enabled("#generate") and status.startswith("Finish: SDR to HDR on. Generate runs it: about "),
             f"SDR to HDR on over a made render: its steps wait in grey, no job is posted, Generate is live, and the status line says "
             f"what it runs: {rows()}, {len(posted) - made} new jobs, {status!r}")
+    page.click("#history li .edit")  # the Paint selected by its pencil
+    page.evaluate(HUDS)
+    said = lambda: page.evaluate("window.__huds")  # noqa: E731
     page.keyboard.press("Enter")
+    U.check(U.poll(page, lambda: "SDR to HDR starts now." in said(), 3), f"with the Paint selected, Enter starts SDR to HDR: {said()}")
     U.wait_log(page, U.added_line("Composite, HDR: done in"), 240000, "SDR to HDR's steps, from Generate")
     page.wait_for_function(RESTS, timeout=60000)
     made = len(posted)
@@ -33,8 +41,18 @@ def run(browser, port, U):
     up = [name for name in waiting() if name.endswith("upscaled")]
     U.check(len(posted) == made and len(up) == 3 and page.is_enabled("#generate") and "Generate runs it: about " in (page.text_content("#status") or ""),
             f"Upscale on over SDR to HDR's made set: its steps wait in grey, no job is posted, and Generate is live: {rows()}, {len(posted) - made} new jobs")
+    klein = U.klein_passes(page)
+    page.click("#history li .edit"); page.click("#prompt")
+    page.keyboard.press("End"); page.keyboard.type(" x"); page.keyboard.press("Backspace"); page.keyboard.press("Backspace")
+    row = page.eval_on_selector("#history li", "e => [e.className, e.querySelector('small').textContent]")
+    U.check(page.input_value("#prompt") == "a red fire" and "busy" in row[0] and row[1].startswith("Drawing") and page.is_enabled("#generate"),
+            f"the Paint's words changed and set back: a draft that changes nothing, and Generate is live: {row}")
+    page.evaluate("window.__huds = []")
     page.keyboard.press("Enter")
+    U.check(U.poll(page, lambda: "Upscale starts now." in said(), 3), f"Enter on that draft starts Upscale: {said()}")
     U.wait_log(page, U.added_line("Composite, HDR, upscaled: done in"), 300000, "Upscale's steps on SDR to HDR's set, from Generate")
     page.wait_for_function(RESTS, timeout=60000)
-    U.check(not waiting() and page.is_disabled("#generate"), f"Generate ran them, and has nothing left to start: {rows()}")
+    U.check(not waiting() and page.is_disabled("#generate") and U.klein_passes(page) == klein and page.evaluate(U.added_line("Edit 1: unchanged, result reused."))
+            and not any("another seed" in t for t in said()),
+            f"Generate ran them, made the Paint no second time, offered no other seed, and has nothing left to start: {rows()}, {said()}")
     page.close()
