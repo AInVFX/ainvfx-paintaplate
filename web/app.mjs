@@ -3097,8 +3097,8 @@ const makesHdr = (skip) => !!skip && !skip.has("hdrshot"); // SDR to HDR before 
 const timeStep = (id, skip) => (id === "cleanfull" && startsFromPreview(S.plate, S.previewCap) ? "cleanup" // the name a step's seconds go under: stage 2 alone apart from both stages,
   : id === "hdr" && skip && !skip.has("hdrlayer") ? "hdrcomp" : id); // and « Composite, HDR » made again from SDR to HDR's elements (no model) apart from SDR to HDR's model pass
 
-function estimate(id, skip, before = familyNow()) { // seconds: what this step took last time on this plate, else on this machine at this size, else logic.stepGuess. skip: the render's steps left out; before: the family loaded as it starts (logic.startsLoaded)
-  if (UP_IDS.has(id)) return upscaleGuess(id);
+function estimate(id, skip, before = familyNow(), left = 1) { // seconds: what this step took last time on this plate, else on this machine at this size, else logic.stepGuess. skip: the render's steps left out; before: the family loaded as it starts (logic.startsLoaded); left: the share of Upscale's windows still to sample (upscaleGuess)
+  if (UP_IDS.has(id)) return upscaleGuess(id, left);
   const hdr = makesHdr(skip), t = timeStep(id, skip), loaded = loadedFor(t, before);
   if (S.took[timeId(t, hdr, loaded)]) return S.took[timeId(t, hdr, loaded)];
   const known = TIMES[stepKey(t, hdr, loaded)];
@@ -3110,12 +3110,12 @@ function estimate(id, skip, before = familyNow()) { // seconds: what this step t
 async function step(r, id, work, store = r) { // run one step of a render, timed and shown; preview steps keep their result per size
   if (store.done?.[id] !== undefined || r.skip?.has(id)) return;
   if (S.running || S.queued || pickRender() !== r) throw YIELD; // an edit, or a step of a more urgent render, goes first
-  const t0 = performance.now(), before = familyNow(), guess = Math.round(estimate(id, r.skip, before)), notRun = jobsNotRun();
-  S.stage = { key: r.key, id, progress: 0, t0, first: null, last: null, sized: UP_IDS.has(id) ? upKey(r) : null, page3Before: before }; // first, last: [seconds since t0, progress] at the sampler's first and latest step; sized: the size one of Upscale's steps works at; page3Before: the family loaded as it started
-  const label = labelOf(STAGES.find((x) => x.id === id), r);
-  Object.assign(S.stage, { posted: false, announce: () => log(`Render v${r.v}: ${label}: about ${span(guess)}.`) }); // logged as its first job is posted (onPost)
+  const t0 = performance.now(), before = familyNow(), notRun = jobsNotRun(), label = labelOf(STAGES.find((x) => x.id === id), r);
+  let guess = Math.round(estimate(id, r.skip, before));
+  const stage = S.stage = { key: r.key, id, progress: 0, t0, first: null, last: null, sized: UP_IDS.has(id) ? upKey(r) : null, page3Before: before, // first, last: [seconds since t0, progress] at the sampler's first and latest step; sized: the size one of Upscale's steps works at; page3Before: the family loaded as it started
+    posted: false, left: 1, announce: () => log(`Render v${r.v}: ${label}: about ${span(guess = Math.round(estimate(id, r.skip, before, stage.left)))}.`) }; // logged as its first job is posted (onPost), for the work left then: left, the share of Upscale's windows that the job index has not answered (upscalePart)
   stagesUI();
-  const stage = S.stage, progress = (f) => {
+  const progress = (f) => {
     if (S.stage !== stage) return;
     if (f > (stage.last?.[1] ?? 0)) { stage.last = [(performance.now() - t0) / 1000, f]; stage.first ??= stage.last; }
     stage.progress = f;
@@ -3505,9 +3505,9 @@ function exportedParts(p, done) {
     mattePath: matte ? `output:${matte.subfolder}` : null, space: p.cs, float: /^\.exr$/i.test(p.spec.ext ?? "") };
 }
 
-function upscaleGuess(id) { // seconds for one of Upscale's steps on the render displayed (logic.upscaleSeconds); no id: all of them
+function upscaleGuess(id, left = 1) { // seconds for one of Upscale's steps on the render displayed (logic.upscaleSeconds); no id: all of them; left: the share of the step's windows still to sample, beside the part it writes, which the job index never keeps
   const r = S.renders.get(S.heroKey), f = upscaleFigures(), keeps = r?.skip ? !r.skip.has("uplayer") : upscaleKeeps((r?.active ?? []).map((e) => e.tool)); // as planned (plan)
-  const pass = (passes, parts) => upscaleSeconds(f.target, f.frames, { passes, parts, profile: S.memoryProfile.name });
+  const pass = (passes, parts) => upscaleSeconds(f.target, f.frames, { passes: passes * left, parts, profile: S.memoryProfile.name });
   if (!id) return keeps ? f.edit : f.alone;
   return id === "upcomp" && keeps ? pass(0, 1) : pass(1, 1); // each step writes its own part: the plate's pass and part, the layer's, the composite's part; or one result's pass and part
 }
@@ -3564,10 +3564,11 @@ async function upscalePart(part, set, keeps, progress, sized, made = {}, jobs = 
     : part === "layer" ? values(set.layer, set.space, win, { prefix: `${home}/${n(i)}/f`, ...matte(i), under: `output:${under}/${n(i)}`, under_space: p.cs, comp_prefix: `${comp}/${n(i)}/f` })
     : values(set.result, set.space, win, { prefix: `${home}/${n(i)}/f`, ...matte(i) }));
   const mine = part === "comp" && keeps ? [] : windows; // after the plate and the layer, « Composite, upscaled » has no window: the layer's jobs composed its frames
-  const total = mine.reduce((a, win) => a + win[1], 0) + size / 5; // a window weighs its frames, a part written a fifth of a window
+  const sampled = mine.reduce((a, win) => a + win[1], 0), total = sampled + size / 5, stage = S.stage; // a window weighs its frames, a part written a fifth of a window
   let before = 0;
   const job = async (name, v, wt) => {
     if (!upStands(S.stage?.sized)) throw YIELD; // turned off, another size or stage, or other edits displayed, between two jobs
+    stage.left = sampled ? 1 - before / sampled : 0; // the windows from this one on: if this job is the step's first posted, the windows before it came from the job index (step)
     const done = await finishRun(jobs, name, v, { kind: "export", progress: (f) => progress((before + f * wt) / total) }).done;
     before += wt;
     progress(before / total);
