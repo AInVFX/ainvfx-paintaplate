@@ -271,7 +271,7 @@ class SavePlate(io.ComfyNode):
         text = "\n  ".join(lines)
         # the files themselves, under a key ComfyUI's frontend ignores: the job index keeps the record while they exist,
         # and the page finds the render's folder from them
-        sub = os.path.relpath(out_dir, folder_paths.get_output_directory())
+        sub = os.path.relpath(out_dir, folder_paths.get_output_directory()).replace(os.sep, "/")
         return io.NodeOutput(ui={"text": [text], "files": [{"filename": os.path.basename(p), "subfolder": sub, "type": "output"} for p in written]})
 
 
