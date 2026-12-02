@@ -3229,11 +3229,12 @@ async function fluidSteps(r, fl) {
     Object.assign(r, { fluid: donor.fluid }); (r.done ??= {}).fluidfull = 0; (r.at ??= {}).fluidfull = ++stepSeq;
     log(`Render v${r.v}: Fluid shot, full size: reused from render v${donor.v}.`);
   }
+  const ran = r.done?.fluidfull === undefined; // made in this run: its line says so; made before, the steps that follow keep their own lines
   await step(r, "fluidfull", async (progress) => { r.fluid = await make(r.base, null)(progress); });
   if (alone) Object.assign(r, { review: r.fluid.movie, reviewSpace: "@model", run: r.run ?? r.base }); // the fluid shot alone: its result, and its files' folder
   await fluidFirst(r, fl);
-  if (!donor) shown(r.fluid, "Fluid shot, full size", "Use Paint, Clean or Light to edit it further.");
-  else if (alone && r.key === S.heroKey && !S.pass) showLatest(); // taken from another render: its full size is the latest, not the preview
+  if (ran) shown(r.fluid, "Fluid shot, full size", "Use Paint, Clean or Light to edit it further.");
+  else if (donor && alone && r.key === S.heroKey && !S.pass) showLatest(); // taken from another render: its full size is the latest, not the preview
 }
 async function fluidFirst(r, fl) { // the full-size shot of a fluid version: its first frame is the picture the edits above are painted on
   const e = fl.src;
