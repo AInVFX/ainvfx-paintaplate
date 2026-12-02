@@ -27,6 +27,7 @@ def run(browser, port, U):
     name, _ = U.save_scene(page)
     page.click("#close-btn")  # no plate on screen: the scene alone names its render's files
     page.wait_for_function("!document.querySelector('#empty').hidden", timeout=10000)
+    before = U.mock_route(port, "/paintaplate/cache", {"keep": [], "clear": False})  # what no scene keeps: the uploads, the prompt writer's answers
     page.evaluate(U.WATCH)
     page.click("#open-btn"); page.click("#open [data-tab=scenes]")
     page.wait_for_function(LISTED, arg=name, timeout=10000)
@@ -37,14 +38,14 @@ def run(browser, port, U):
     page.click("#ask-no")
     page.wait_for_selector("#ask", state="hidden", timeout=10000)
     kept = U.mock_route(port, "/paintaplate/cache", {"keep": [], "clear": False})
-    U.check(question == f"Delete scene {name} from this ComfyUI?" and name in saved(port) and page.evaluate(LISTED, name) and kept["files"] == 0,
-            f"the Delete button asks first, and « No, keep it » keeps the scene, which still names every file of its render: {question!r}, saved {saved(port)}, unused {kept}")
+    U.check(question == f"Delete scene {name} from this ComfyUI?" and name in saved(port) and page.evaluate(LISTED, name) and kept == before,
+            f"the Delete button asks first, and « No, keep it » keeps the scene, which still names every file of its render: {question!r}, saved {saved(port)}, unused {kept} as before {before}")
     delete.click()
     page.wait_for_selector("#ask", state="visible", timeout=10000)
     page.click("#ask-yes")
-    asked = U.until(page, CACHE, 10000)
-    U.check(asked and name not in saved(port) and not page.evaluate(LISTED, name) and f"Scene {name} deleted." in page.evaluate("window.__lines"),
-            f"« Yes, delete it » removes the scene's file and its row, and says so; Clear unused cache then asks: {page.text_content('#ask-text')!r}, saved {saved(port)}")
+    asked, freed = U.until(page, CACHE, 10000), U.mock_route(port, "/paintaplate/cache", {"keep": [], "clear": False})
+    U.check(asked and name not in saved(port) and not page.evaluate(LISTED, name) and f"Scene {name} deleted." in page.evaluate("window.__lines") and freed["bytes"] > before["bytes"],
+            f"« Yes, delete it » removes the scene's file and its row, and says so; Clear unused cache then asks, its render now unused too: {page.text_content('#ask-text')!r}, saved {saved(port)}, unused {freed}")
     page.click("#ask-yes")
     U.wait_log(page, U.added_line("Unused cache cleared:"), 30000, "the unused cache cleared")
     left = U.mock_route(port, "/paintaplate/cache", {"keep": [], "clear": False})
