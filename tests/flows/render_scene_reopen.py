@@ -37,6 +37,6 @@ def run(browser, port, U):
     timed, tally = [t for t in lines if t.startswith("Render v") and ": about " in t], [t for t in lines if t.endswith("came from the job index, none ran.")]
     U.check(not timed and len(tally) == 1, f"no step the job index answers says a time, and one line counts its steps: {timed[:3]}, {tally}")
     said = page.evaluate("window.__lines.filter((t) => t.startsWith('Scene opened'))")
-    U.check(any("already made on this machine are reused" in t for t in said), f"the scene's line says where its results come from: {said}")
+    U.check(any(t.endswith("Reusing existing caches when available.") for t in said), f"the scene's line says where its results come from: {said}")
     U.no_errors(errors, "in the scene opened again")
     page.close()
