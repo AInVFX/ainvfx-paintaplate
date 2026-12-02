@@ -78,7 +78,7 @@ class Routes(unittest.TestCase):
         routes.setup(app)
         self.assertEqual([r.path for r in app.routes], ["/paintaplate/download", "/paintaplate/download/check", "/paintaplate/download/size", "/paintaplate/graph", "/paintaplate/browse", "/paintaplate/thumb",
                          "/paintaplate/blank", "/paintaplate/jobs/{key}", "/paintaplate/jobs/{key}", "/paintaplate/live/{prompt}", "/paintaplate/cache", "/paintaplate/stat",
-                         "/paintaplate/frames", "/paintaplate/pixel", "/paintaplate/scenes", "/paintaplate/scenes/{name}", "/paintaplate/scenes/{name}",
+                         "/paintaplate/frames", "/paintaplate/pixel", "/paintaplate/scenes", "/paintaplate/scenes/{name}", "/paintaplate/scenes/{name}", "/paintaplate/scenes/{name}",
                          "/paintaplate/ocio", "/paintaplate/ocio/shader", "/paintaplate/version"])
         self.assertEqual(routes.zip_name("shot 010/../x", self.folder), "shot_010_.._x")
         print("download route: folders, rows, symlinks, handler: ok")

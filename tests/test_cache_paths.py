@@ -30,7 +30,8 @@ class CachePaths(unittest.TestCase):
     def test_the_route_refuses_a_body_that_is_no_object(self):
         async def a_list():
             return ["keep"]
-        with mock.patch.object(routes.folder_paths, "get_output_directory", lambda: self.dir, create=True):
+        with mock.patch.object(routes.folder_paths, "get_output_directory", lambda: self.dir, create=True), \
+                mock.patch.object(routes.folder_paths, "get_input_directory", lambda: self.dir, create=True):
             resp = asyncio.run(routes.cache_route(types.SimpleNamespace(can_read_body=True, json=a_list)))
             self.assertEqual(resp.status, 400)
             async def an_object():

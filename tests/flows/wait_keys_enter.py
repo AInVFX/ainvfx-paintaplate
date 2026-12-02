@@ -1,7 +1,8 @@
 """Enter on a fluid shot's keyframes, displayed again with its pencil and unchanged, runs the Finish steps that wait, as Enter
 does on the viewer. SDR to HDR turned on with the keyframes displayed adds « Plate, HDR » to the fluid shot's render and posts
 no job: Generate is live, and one Enter closes the keyframes and runs that step on the same render. No fluid job runs again,
-the fluid shot keeps its seed, and no line offers another seed."""
+the fluid shot keeps its seed, and no line offers another seed. Enter's line stays until that step's own: the fluid shot, made
+before, writes none."""
 import re
 
 FLUID = '#history li[data-id="fluid"]'
@@ -40,6 +41,7 @@ def run(browser, port, U):
     page.keyboard.press("Enter")
     U.check(U.poll(page, lambda: "SDR to HDR starts now." in said(), 3), f"one Enter starts SDR to HDR: {said()}")
     U.wait_log(page, U.added_line("Plate, HDR: done in"), 120000, "« Plate, HDR » from Enter on the keyframes")
+    U.check(not any(t.startswith("Fluid shot") for t in said()), f"Enter's line stays until SDR to HDR's own: the fluid shot, made before, writes no line: {said()}")
     grew, lines = U.added(page, ("fluid", "hdr")), page.evaluate("window.__lines")
     U.check(page.is_hidden("#fluid") and grew["fluid: posted"] == 0 and grew["hdr: posted"] >= 1 and len(first) == 1 and seeds() == first
             and not any(t.startswith("Fluid shot v2") or re.match(r"Render v[2-9]", t) for t in lines) and not any("another seed" in t for t in said()),

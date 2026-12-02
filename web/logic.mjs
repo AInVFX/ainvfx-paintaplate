@@ -1299,6 +1299,8 @@ export function matteShort(note) {
   return m && +m[1] * 2 < +m[2] ? `the paint's matte follows the object on ${m[1]} of ${m[2]} frames` : null;
 }
 
+// A typed path's last part, its file or folder name, cut at either separator: Windows takes « \ » as well as « / ».
+export const lastPart = (path) => String(path ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "";
 export function plateStem(file, sequence) {
   const base = String(file ?? "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
   return (sequence ? base.replace(/[._]?\d+$/, "") : base) || "plate";
@@ -1837,7 +1839,7 @@ export const editSeed = (asked, made) => (asked === null ? null : (asked + made)
 // pixels, scaled to that width, plus the block that hides the object's outline.
 export const gridGrow = (sizeW, plateW, reach) => 1 + Math.ceil((reach * sizeW) / plateW / 32);
 
-// View > Cache memory > Custom…: a size a person types, in MB or GB (a number alone is MB), as bytes, or null outside
+// Edit > Cache memory > Custom…: a size a person types, in MB or GB (a number alone is MB), as bytes, or null outside
 // CACHE_LEAST to CACHE_MOST. The page counts 1 GB as 10^9 bytes, as the frame cache's other
 // lines and the file sizes do (app.memoryText, gb); the lines of a GPU's VRAM and RAM count 2^30 bytes.
 export const CACHE_LEAST = 128e6;
@@ -1851,7 +1853,7 @@ export function memoryBytes(text) {
 // ---------- The cache on disk ----------
 // The folders under ComfyUI's output folder that some values name: a render's (paintaplate/<plate>/v<n>), the edits'
 // (paintaplate/<plate>/edits) or a plate's own files (paintaplate/<plate>). A saved scene keeps those of what it shows,
-// and the page those of the plate on screen, so View > Clear unused cache (cache.py) leaves them. It walks arrays, plain
+// and the page those of the plate on screen, so Edit > Clear unused cache (cache.py) leaves them. It walks arrays, plain
 // objects, maps and sets, and reads every string, decoded as a view address.
 export function foldersIn(values) {
   const found = new Set(), seen = new WeakSet();

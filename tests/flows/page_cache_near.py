@@ -25,7 +25,7 @@ def run(browser, port, U):
     U.open_path(page, "plates/desk.mp4")
     page.wait_for_function(OPEN, timeout=60000)
     page.click("#view", button="right")
-    for label in ("View", "Cache memory"):
+    for label in ("Edit", "Cache memory"):
         page.locator("#ctx li.group > span:first-child", has_text=re.compile(f"^{label}$")).first.hover()
     page.locator("#ctx [role=menuitemcheckbox]", has_text="Custom…").click()
     page.wait_for_function("document.querySelector('#ask').open", timeout=5000)

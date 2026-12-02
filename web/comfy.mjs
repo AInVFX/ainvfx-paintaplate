@@ -3,13 +3,15 @@
 
 import { fillWorkflow, indexValues, parseWorkflow } from "./logic.mjs";
 
-const CLIENT = crypto.randomUUID();
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+const CLIENT = hex(crypto.getRandomValues(new Uint8Array(16))); // this page's id in ComfyUI's messages: getRandomValues serves a page over plain http too
 export const WF = {}; // name -> { prompt, slots, outputs, progress }
 const live = new Set(); // jobs not finished yet (a job's own `live` is its live-preview callback)
 const byId = new Map(); // prompt id -> job, for WebSocket messages
 const early = new Map(); // results that arrived before /prompt answered
 const memo = new Map(); // prompt -> outputs, for prompts ComfyUI serves entirely from its cache
 const MEMO_MAX = 64;
+export const forgetOutputs = () => memo.clear(); // Clear unused cache removed files: no output remembered names one
 const QUIET_MS = 15000; // a prompt not heard of for this long is looked up in /history
 let socket = false; // the WebSocket is open: when it is not, finished prompts are found by polling /history
 let notice = () => {};
@@ -31,10 +33,13 @@ export const getSalt = () => salt;
 let build = ""; // the server's build (/paintaplate/version, routes.build_parts): what computes; "": not known, so no index
 export const setBuild = (value) => { build = value || ""; };
 
-export async function hashHex(data) { // SHA-256 of a string or a Blob, in hex; null where the page has no WebCrypto (plain http)
-  if (!globalThis.crypto?.subtle) return null;
+// WebCrypto's SHA-256: a browser gives it to a page through https or on the machine that runs ComfyUI, never over plain
+// http from another machine. Without it, jobs have no job index key and uploads take names of their own (app.mjs).
+export const hashing = !!globalThis.crypto?.subtle;
+export async function hashHex(data) { // SHA-256 of a string or a Blob, in hex; null without WebCrypto
+  if (!hashing) return null;
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(await data.arrayBuffer());
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
 }
 
 // What a job index key is made of: the server's build, the workflow file's hash, the plate's identity and the job's values.
