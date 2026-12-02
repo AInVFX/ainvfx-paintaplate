@@ -24,7 +24,7 @@ def answer(port, f):  # the mock ComfyUI's answer for a file, as the page asks f
 
 def clear(page, U):  # the menu button, Edit > Clear unused cache…, then Yes: the line that says what went
     page.evaluate(U.WATCH)
-    page.click("#menu-btn")  # with no plate on screen, the invitation covers the frame that a right-click opens the menu on
+    page.click("#menu-btn")  # the same menu as a right-click: U.menu clicks the frame, which the invitation covers with no plate on screen
     page.locator("#ctx li.group > span:first-child", has_text=re.compile("^Edit$")).first.hover()
     page.get_by_role("menuitemcheckbox", name="Clear unused cache…", exact=True).click()
     page.wait_for_function(ASKED, timeout=10000)
