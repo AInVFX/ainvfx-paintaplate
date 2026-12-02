@@ -277,7 +277,7 @@ async function openPlate(list, typed, opts = {}) {
   const before = S.plate ? { state: { plate: S.plate, hero: S.hero, original: S.original, deliver: S.deliver, upscaleAsk: S.upscaleAsk }, salt: getSalt() } : null; // the plate open now comes back if this one cannot open (comeBack)
   stopEverything();
   if (!opts.under) { S.halted = false; S.viewStopped = false; S.viewEpoch++; } // another plate, or a scene: what generates stops, a stop in force ends, and what waited for it is void
-  if (!opts.under) [S.deliver, S.upscaleAsk] = [{ hdr: false, upscale: false }, UPSCALE_ASK]; // a new plate: the Finish menu's passes off; the fluid shot under the edits keeps them
+  if (!opts.under) resetFinish(); // a new plate: the Finish menu's passes off; the fluid shot under the edits keeps them
   if (openCtl) { openCtl.abort(); cancel("ingest"); } // a plate still opening gives way to this one
   const ctl = (openCtl = Object.assign(new AbortController(), { before })); // Cancel on the opening screen, or Esc, aborts it (cancelOpen)
   Object.assign(S, { plate: null, hero: null, original: null }); // nothing to draw while the new plate loads
@@ -439,7 +439,7 @@ function closePlate(message = "Plate closed: its frames left the browser's memor
   $("#opening").hidden = true; $("#empty").hidden = false; $("#close-btn").hidden = true; $("#wipe").hidden = true; $("#render").hidden = true;
   $("#spec").textContent = ""; $("#prompt").value = "";
   for (const b of ["#play-btn", "#wipe-btn"]) $(b).disabled = true;
-  historyUI(); exportUI(); fluidUI(); undoUI(); generateUI(); cacheUI();
+  resetFinish(); historyUI(); exportUI(); fluidUI(); undoUI(); generateUI(); cacheUI();
   if (had) log(`Plate ${had} closed: renders stopped, frames freed.`);
   status(message);
 }
@@ -875,6 +875,10 @@ function finishRow(opt) { // one row of the Finish menu: its switch and name, it
     li.querySelector(`#finish-${opt.id}-no`).addEventListener("click", () => { $(`#finish-${opt.id}-ask`).hidden = true; finishUI(); });
   }
   return li;
+}
+function resetFinish() { // a plate that opens or closes: the Finish menu as at the page's start, every pass off and Upscale at its first size
+  [S.deliver, S.upscaleAsk] = [{ hdr: false, upscale: false }, UPSCALE_ASK];
+  finishUI();
 }
 function finishUI() { // the Finish button and its menu: each row as this plate allows it, and the button's count
   const list = $("#finish-list"), btn = $("#finish-btn");
