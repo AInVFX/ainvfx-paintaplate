@@ -33,7 +33,7 @@ class ReadmeWords(unittest.TestCase):
         self.assertIn(re.search(r"A plate opens with [^.]*\.", self.steps[0]).group(0), self.plain)  # the length a plate opens with
 
     def test_history_stop_and_finish_in_the_help_s_words(self):
-        for entry, word in (("History", "pencil"), ("Stop", "Finished steps"), ("Finish", "press Enter"), ("Finish", "join it")):
+        for entry, word in (("History", "pencil"), ("Stop", "Finished steps"), ("Finish", "press Enter"), ("Finish", "in progress")):
             text = next(v for k, v in self.entries.items() if k.startswith(entry) and word in v)  # the Help's entry for it
             said = next(s for s in re.split(r"(?<=\.) ", text) if word in s)
             self.assertIn(said, self.plain, f"the README says the Help's {entry} sentence word for word")

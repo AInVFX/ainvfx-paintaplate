@@ -27,9 +27,9 @@ test("a History row shows its strokes, and its pencil changes the edit", () => {
   assert.match(tab("tools"), /Hover or click a row to show its strokes\. Ctrl\+click to add them to the wipe\. Use the pencil to edit\./);
 });
 
-test("the five tabs of prose hold 775 words at most", () => {
+test("the five tabs of prose hold 750 words at most", () => {
   const words = PROSE.reduce((n, t) => n + tab(t).split(" ").length, 0);
-  assert.ok(words <= 775, `${words} words`);
+  assert.ok(words <= 750, `${words} words`);
 });
 
 test("no idiom that a reader who is not fluent must decode", () => {
