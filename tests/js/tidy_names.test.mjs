@@ -1,5 +1,5 @@
-// A typed path's last part, cut at either separator (logic.lastPart): the name on the opening screen and the log's file
-// name show the file's name for a path typed on Windows too.
+// A typed path's last part, cut at either separator (logic.lastPart): the name on the opening screen shows the file's name
+// for a path typed on Windows too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lastPart } from "../../web/logic.mjs";
