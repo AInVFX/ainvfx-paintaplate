@@ -293,7 +293,8 @@ def wipe_compare(page, U):
     said = page.evaluate("[...document.querySelectorAll('#log li span')].map((s) => s.textContent)")
     U.check(names() == ["Plate", "Track the paint, preview"] and compared() == "" and "Viewer: wipe, Plate against Track the paint, preview." in said,
             f"Ctrl+click on the pass displayed compares it with the plate, never with itself: {names()}, {said[-1:]}")
-    page.click(row); page.wait_for_timeout(500); page.keyboard.press("F6"); page.wait_for_timeout(300)  # the latest result, and the wipe off
+    page.click(row); page.wait_for_timeout(500); page.keyboard.press("F6")  # the latest result, and the wipe off
+    page.wait_for_function("(() => { const v = document.querySelector('#view'); return v.dataset.native === 'true' && v.dataset.picture !== 'held'; })()", timeout=30000)  # its frame at native size, which replaces its movie's frame once it comes
     before = steady(page, [0.5, 1.0])
     page.click(row, modifiers=["Control"])
     page.wait_for_function("document.querySelector('#view').dataset.compared === 'drawn'", timeout=30000)  # its own frame: the plate shows until then

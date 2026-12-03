@@ -119,6 +119,10 @@ def resize(img, w, h):
     return np.asarray(Image.fromarray(arr, mode).resize((w, h), Image.BILINEAR), np.float32) / 255
 
 
+def stem_of(v, pid):  # where a job's images go, as ComfyUI's Save Image puts them: under the prefix the page filled in, this job's id in their name
+    return f"{v['prefix']}_{pid[:8]}" if v.get("prefix") else f"paintaplate/{pid[:8]}"
+
+
 def save_png(img, kind, prefix, i=None):
     sub, _, stem = prefix.rpartition("/")
     d = os.path.join(folder(kind), sub)
@@ -280,14 +284,14 @@ async def execute(pid, prompt):
             return small * t + noise * (1 - t)
         await steps(pid, v.get("steps", 8), 0.25 * v.get("steps", 8) * (1 if base.shape[1] < 1000 else 3), look)
         result = new * soft[..., None] + base * (1 - soft[..., None])
-        saved = "output" if prompt[outs["patch"]]["class_type"] == "SaveImage" else "temp"
-        o[outs["result"]] = {"images": [save_png(result, saved, f"paintaplate/{pid[:8]}_result")]}
-        o[outs["patch"]] = {"images": [save_png(np.dstack([new, soft]), saved, f"paintaplate/{pid[:8]}_patch")]}
+        saved, stem = "output" if prompt[outs["patch"]]["class_type"] == "SaveImage" else "temp", stem_of(v, pid)
+        o[outs["result"]] = {"images": [save_png(result, saved, f"{stem}_result")]}
+        o[outs["patch"]] = {"images": [save_png(np.dstack([new, soft]), saved, f"{stem}_patch")]}
         if "relit" in outs:
-            o[outs["relit"]] = {"images": [save_png(result, saved, f"paintaplate/{pid[:8]}_relit")]}
+            o[outs["relit"]] = {"images": [save_png(result, saved, f"{stem}_relit")]}
     elif "point_0" in outs:  # snap: an object around each point it was given; by name, only what /mock/named armed
         img = load_image(v["image"])
-        kept = "output" if prompt[outs["point_0"]]["class_type"] == "SaveImage" else "temp"  # saved masks: the job index keeps them
+        kept, stem = "output" if prompt[outs["point_0"]]["class_type"] == "SaveImage" else "temp", stem_of(v, pid)  # saved masks: the job index keeps them
         h, w = img.shape[:2]
         yy, xx = np.mgrid[0:h, 0:w]
         extra = STATE.get("snap")  # armed by /mock/snap: another object that some masks take in, as SAM can take in part of a neighbour
@@ -301,15 +305,15 @@ async def execute(pid, prompt):
             if armed and k in extra["points"] and disc.any():
                 cx, cy, rx, ry = extra["extra"]
                 disc |= ((xx - cx * w) / (rx * w)) ** 2 + ((yy - cy * h) / (ry * h)) ** 2 < 1
-            o[outs[f"point_{k}"]] = {"images": [save_png(disc.astype(np.float32), kept, f"paintaplate/{pid[:8]}_snap{k}")]}
+            o[outs[f"point_{k}"]] = {"images": [save_png(disc.astype(np.float32), kept, f"{stem}_snap{k}")]}
         if "named" in outs:  # by name: the object that /mock/named armed, after the blank frame that the graph puts first
             found = STATE.get("named")
             if found and found["times"] > 0 and (v.get("words") or "").strip():
                 found["times"] -= 1
                 cx, cy, rx, ry = found["ellipse"]
                 obj = ((xx - cx * w) / (rx * w)) ** 2 + ((yy - cy * h) / (ry * h)) ** 2 < 1
-                o[outs["named"]] = {"images": [save_png(np.zeros((h, w), np.float32), kept, f"paintaplate/{pid[:8]}_named0"),
-                                               save_png(obj.astype(np.float32), kept, f"paintaplate/{pid[:8]}_named1")]}
+                o[outs["named"]] = {"images": [save_png(np.zeros((h, w), np.float32), kept, f"{stem}_named0"),
+                                               save_png(obj.astype(np.float32), kept, f"{stem}_named1")]}
             else:
                 o[outs["named"]] = {"images": []}
         await steps(pid, 2, 0.5)

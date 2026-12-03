@@ -12,7 +12,7 @@
 
 **Contents:** [What it does](#what-it-does) · [What you need](#what-you-need) · [Install](#install) · [A first edit](#a-first-edit) · [Tips](#tips) · [When something goes wrong](#when-something-goes-wrong) · [How it works](#how-it-works) · [Questions from the community](#questions-from-the-community) · [Limits](#limits) · [Contributing](#contributing) · [Credits and licences](#credits-and-licences) · [Links](#links)
 
-Paint a plate is a visual effects tool that runs in [ComfyUI](https://github.com/comfyanonymous/ComfyUI), on your own machine, with open weights only. A plate is the filmed shot that the effects go into. Paint on the first frame of a plate to erase, add or relight, watch the edit carry through the shot, and export it in the plate's own format, layers and untouched pixels. FLUX 3 Image Klein, Black Forest Labs' image model, makes the edit on the first frame in seconds. LTX 2.5, Lightricks' video model, extends it to the whole shot. Every untouched pixel of the result is identical to the plate.
+Paint a plate is a visual effects tool that runs in [ComfyUI](https://github.com/Comfy-Org/ComfyUI), on your own machine, with open weights only. A plate is the filmed shot that the effects go into. Paint on the first frame of a plate to erase, add or relight, watch the edit carry through the shot, and export it in the plate's own format, layers and untouched pixels. FLUX 3 Image Klein, Black Forest Labs' image model, makes the edit on the first frame in seconds. LTX 2.5, Lightricks' video model, extends it to the whole shot. Every untouched pixel of the result is identical to the plate.
 
 ## What it does
 
@@ -23,7 +23,7 @@ Paint a plate is a visual effects tool that runs in [ComfyUI](https://github.com
 | **Light** | Relights the shot. Paint where the light comes from, in its colour. Paint in black to darken an area |
 | **A fluid shot** | Starts from a blank plate. Paint your fluid (smoke, fire, water and more) in flat colours on a few keyframes, and ainvfx-fluid, our fluid model, generates the shot as the first row of History. Then edit it with Paint, Clean or Light, as any plate |
 | **Review** | The viewer follows [OpenRV](https://github.com/AcademySoftwareFoundation/OpenRV), the Academy Software Foundation's review player: colour through OpenColorIO (OCIO), the same keys, a wipe against the plate, the Colour Inspector |
-| **Finish** | Enable **SDR to HDR** to turn a standard dynamic range plate, edited or not, into high dynamic range: half-float EXR frames in ACES2065-1. Enable **Upscale** to upscale or restore the result with ByteDance's SeedVR2 7B: from the plate's own size up to 3840 x 2160. Turned on after the render is made, its steps wait: press Enter to run them. Turned on while the render runs, its steps join it. |
+| **Finish** | Enable **SDR to HDR** to turn a standard dynamic range plate, edited or not, into high dynamic range: half-float EXR frames in ACES2065-1. Enable **Upscale** to upscale or restore the result with ByteDance's SeedVR2 7B: from the plate's own size up to 3840 x 2160. Once on, press Enter to run them. A generation in progress runs them too. |
 | **Export** | Writes the files you tick in the Export dialog as one zip: the plate, the shot, the layer, the matte and the composite, at each stage the render made (preview, full size, HDR, upscaled). The matte is the mask of what the edit changed. Frames keep the plate's format. A movie becomes ProRes 4444 XQ, with its colour tags, timecode and audio, or 16-bit PNG frames when it holds more than 10 bits. With SDR to HDR, the HDR stage gives half-float EXR frames in ACES2065-1. Each file is named after the plate, or the scene once saved, then its row in the Export dialog. Enable **ComfyUI graph** to export every step as ComfyUI workflows, with their source images, to open and change in ComfyUI: one for the fluid shot, one for the edits and one for Finish's steps, to run in that order |
 
 ## What you need
@@ -113,7 +113,7 @@ No Runpod account yet? Create it through [our referral link](https://www.runpod.
 4. Play the shot with Space, and compare it with the plate in the wipe.
 5. Press **Export** to write the result in the plate's own format.
 
-Each edit stays in History, and you can add as many as you need. Hover or click a row to show its strokes. Use the pencil to edit. **Save scene** keeps the plate and its edits on this ComfyUI.
+Each edit stays in History, and you can add as many as you need. Hover or click a row to show its strokes. Use the pencil to edit. **Save scene** keeps the plate and its edits on this ComfyUI. Open plate > Scenes opens a scene again, downloads it or deletes it. When you delete a scene, you can clear any cache associated with it.
 
 ## Tips
 
@@ -163,6 +163,7 @@ Paint a plate is a web page that ComfyUI serves, with a pack of 16 nodes. Each s
 
 - Edits are painted on the first frame only, and made at up to 1920 px on the long side.
 - A plate can be up to 3840 x 2160. Upscale goes up to the same size.
+- Upscale gives its best result up to 3 times the plate's size, which is the default size in the Finish menu. Above 3 times, SeedVR2 can create visual artifacts such as noise and oversharpening.
 - A plate above 2K runs best on a 96 GB GPU. On an RTX PRO 6000 (96 GB), the erase of a 3840 x 2160 plate of 121 frames took 341 s. On an RTX 5090 (32 GB), the same erase was still running after 30 minutes.
 
 **Memory and time**
@@ -172,6 +173,8 @@ Paint a plate is a web page that ComfyUI serves, with a pack of 16 nodes. Each s
 - Upscale runs again with each new render. At 3840 x 2160, for 121 frames, it takes about 46 min for Paint or Clean on a 16 GB GPU, 23 min for the result alone, and about 14 min on a 96 GB GPU.
 - On a 16 GB GPU, one pass of Upscale holds 25 frames at 3840 x 2160 and 121 frames at 1920 x 1080. A longer shot runs in passes and windows, with overlapped frames where they blend.
 - On a 16 GB GPU, Upscale above 2K on the long side can run out of VRAM.
+- Over plain http from another machine, the job cache is disabled. A saved scene with a job that has already run will regenerate its cache the next time it opens: open the page on the machine that runs ComfyUI, or through https, to resolve this.
+- Clear unused cache keeps the files of the saved scenes and of the plate open in the current session. A plate open in another tab or from another machine is unknown to the session, and its cache is cleared too.
 
 **Export**
 
@@ -215,7 +218,7 @@ Contributions are welcome. Fork the repository, make your change on a branch, an
 Paint a plate builds on the work of others:
 
 - **[OpenRV](https://github.com/AcademySoftwareFoundation/OpenRV)** (Academy Software Foundation). The viewer follows it: colour tools, keys, wipe and Colour Inspector. **[OpenColorIO](https://github.com/AcademySoftwareFoundation/OpenColorIO)** does the colour.
-- **[ComfyUI](https://github.com/comfyanonymous/ComfyUI)** runs every step, with **[ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo)** by Lightricks.
+- **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)** runs every step, with **[ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo)** by Lightricks.
 - **The models**, each under its own licence:
 
 | Model | What it does here | Licence |

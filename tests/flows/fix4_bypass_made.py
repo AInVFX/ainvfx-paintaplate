@@ -1,6 +1,6 @@
 """The top edit of a made set turned off: the set below, made already, plays at once, and nothing is posted, no render step, no
 matte and no SAM 3.1; turned on again, the set above comes back the same way (app.toggle, rebuild). The set below was
-rendered alone before the second edit came."""
+rendered alone before the second edit came. Turned off again, the next stroke, a new Paint, runs no SAM 3.1 job."""
 RESTS = "['full size ready', 'finish ready'].includes(document.querySelector('#render-left').textContent)"
 
 
@@ -30,4 +30,12 @@ def run(browser, port, U):
     page.wait_for_timeout(3000)
     on = page.text_content("#status") or ""
     U.check(not posted and on == "Edit 2 is back on." and page.evaluate(RESTS), f"on again: the set above plays at once, with nothing posted: {on!r}, {len(posted)} jobs")
+    eye.click()
+    U.until(page, "document.querySelector('#status').textContent === 'Edit 2 is bypassed.'", 10000)
+    sam = []
+    page.on("request", lambda req: sam.append(req.url) if req.method == "POST" and req.url.endswith("/prompt") and "SAM3" in (req.post_data or "") else None)
+    page.evaluate(U.WATCH)
+    U.paint_once(page, "a green lamp", [(0.45, 0.3), (0.5, 0.35)])
+    U.wait_log(page, U.added_line(("caption from the prompt writer", "asking Klein's prompt writer")), 60000, "the next stroke's request to the prompt writer")
+    U.check(not sam, f"off again, the next stroke runs no SAM 3.1 job: {len(sam)} posted")
     page.close()

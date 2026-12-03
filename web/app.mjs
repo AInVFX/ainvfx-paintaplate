@@ -3,7 +3,7 @@
 // pure rules live in logic.mjs (tested in Node), canvas helpers in canvas.mjs, the frame cache in frames.mjs.
 
 import { bounds, blob, canvas, loadImage, snap, whiteOf } from "./canvas.mjs";
-import { cancel, cancelQuietly, connect, getSalt, hashHex, onPost, jobsNotRun, lastJob, loadWorkflows, objectInfo, onBack, onFree, onLog, onNotice, onStop, outputFile, outputFiles, outputText, post, run, setBuild, setSalt, upload, viewUrl, WF } from "./comfy.mjs";
+import { cancel, cancelQuietly, connect, forgetOutputs, getSalt, hashHex, hashing, onPost, jobsNotRun, lastJob, loadWorkflows, objectInfo, onBack, onFree, onLog, onNotice, onStop, outputFile, outputFiles, outputText, post, run, setBuild, setSalt, upload, viewUrl, WF } from "./comfy.mjs";
 import { Display } from "./display.mjs";
 import { DeepFrames, FrameCache, outgrows } from "./frames.mjs";
 import { XRAY_SIDE, XRAY_TEXT, alphaFromHalfs, tintPixels, xrayPlan } from "./xray.mjs";
@@ -11,7 +11,7 @@ import * as colour from "./display.mjs"; // the colour tools as OpenRV's RVColor
 import { modelsBehind } from "./models.mjs";
 import { INSPECT_SIZE, addSampled, boxPlace, inspectorRows, pointsQuery, sourcePixel, sourcePath, wipeSide } from "./inspector.mjs";
 import { editorGraph, finishGraph, fluidGraph, sceneGraph } from "./graph.mjs";
-import { askedText, asksName, autoChose, autoplays, beyondDetail, blankChanges, blankDepth, blankLimits, blankSpec, browseItems, CACHE_LEAST, CACHE_MOST, caption, changedMask, colorShares, coreBox, countText, crumbs, DAB_PROFILE, dabFlow, dabsAlong, dabsBox, dark, deepLine, deepLoading, deepMovie, dependsOnChange, dimOutside, donorFor, downloadLines, drawsDeep, eraseCheck, erasePrompt, erasesPaint, escapeAction, exportFormat, exportWords, FAMILY, fileStem, FINISH, finishFolder, finishLabel, fitSize, FLUID, fluidPrompt, framePattern, freeAsk, freeName, freeNeedsRoom, fullPath, gb, graphRows, HDR_DEPTH, hdrCompSeconds, hdrFps, hidesNote, inHues, keepReason, keySlots, leftHint, leftLines, lengthWarning, lightColor, liveEvery, logFileName, logLevel, logReport, MATTE_TIPS, matteChoices, matteKey, matteOf, matteWindow, memoryBytes, missingFileHint, missingLine, moveKey, nameRequest, nativeCause, nearestKey, nearKeys, ocioTree, outputPath, paintBoxes, paintColors, panelSize, passMovie, pickedColor, pickObjects, pictureName, plainError, plateAlone, plateKeep, PREVIEW_DEFAULT, previewCap, previewDivOf, previewSize, previewSizes, readPreview, reconcile, removedNames, renderKey, resultLine, rubDabs, sceneName, sceneV7, secs, setFolder, shadowBox, shadowOf, sharedMatte, sharedMatteLine, shotPrompt, snapKey, splitTable, stageOne, startsLoaded, statusOf, stepFamily, stepLabel, stepOrder, stopsForPreview, strokesLabel, strokeTarget, timelineClass, toolEndsEdit, upsampleRequest, UPSCALE, UPSCALE_ASK, upscaleAskOf, upscaleChunk, upscaleChunks, upscaleCustom, upscaleKeeps, upscaleNote, upscalePass, upscaleResize, upscaleSeconds, upscaleSizes, upscaleTarget, upscaleWhy, upscaleWindow, upscaleWindows, viewerSpace, wantsHdr, workflowClasses, writerBoxes, writerSaw, X_ELEMENTS, X_LABELS, X_STAGES, xDefaults, xRows, xShown, zipFileName } from "./logic.mjs";
+import { askedText, asksName, autoChose, autoplays, beyondDetail, blankChanges, blankDepth, blankLimits, blankSpec, browseItems, CACHE_LEAST, CACHE_MOST, caption, changedMask, colorShares, coreBox, countText, crumbs, DAB_PROFILE, dabFlow, dabsAlong, dabsBox, dark, deepLine, deepLoading, deepMovie, dependsOnChange, dimOutside, donorFor, downloadLines, drawsDeep, eraseCheck, erasePrompt, erasesPaint, escapeAction, exportFormat, exportWords, FAMILY, fileStem, FINISH, finishFolder, finishLabel, fitSize, FLUID, fluidPrompt, framePattern, freeAsk, freeName, freeNeedsRoom, fullPath, gb, graphRows, HDR_DEPTH, hdrCompSeconds, hdrFps, hidesNote, inHues, keepReason, keySlots, lastPart, leftHint, leftLines, lengthWarning, lightColor, liveEvery, logFileName, logLevel, logReport, MATTE_TIPS, matteChoices, matteKey, matteOf, matteWindow, memoryBytes, missingFileHint, missingLine, moveKey, nameRequest, nativeCause, nearestKey, nearKeys, ocioTree, outputPath, paintBoxes, paintColors, panelSize, passMovie, pickedColor, pickObjects, pictureName, plainError, plateAlone, plateKeep, PREVIEW_DEFAULT, previewCap, previewDivOf, previewSize, previewSizes, readPreview, reconcile, removedNames, renderKey, resultLine, rubDabs, sceneName, sceneV7, secs, setFolder, shadowBox, shadowOf, sharedMatte, sharedMatteLine, shotPrompt, snapKey, splitTable, stageOne, startsLoaded, statusOf, stepFamily, stepLabel, stepOrder, stopsForPreview, strokesLabel, strokeTarget, timelineClass, toolEndsEdit, upsampleRequest, UPSCALE, upscaleAskOf, upscaleChunk, upscaleChunks, upscaleCustom, upscaleDefault, upscaleKeeps, upscaleNote, upscalePass, upscaleResize, upscaleSeconds, upscaleSizes, upscaleTarget, upscaleWhy, upscaleWindow, upscaleWindows, viewerSpace, wantsHdr, workflowClasses, writerBoxes, writerSaw, X_ELEMENTS, X_LABELS, X_STAGES, xDefaults, xRows, xShown, zipFileName } from "./logic.mjs";
 import { foldersIn, framesNeed, memoryProfile, remember, stageTwoGuess, startsFromPreview, stepGuess, timeId, stepLeft, stepSizeOf, timeKey } from "./logic.mjs"; // the pipeline: the memory profile, each step's estimate and its time
 import { dataSpace, plateDepth, exportDone, holdsHdr, bigPlateWarning, STEP_FLOWS, resultFlows, wantsHdrFor, warmEnd, plateStem, span, doneIn, PLATE_ALONE, PLATE_UP } from "./logic.mjs";
 import { awaitingPass, editList, eraserAfterKey, hiddenAbove, keyframeSlotLine, graphImageName, plateFamily, plateSpaceLine, remakeQuestion, stopHint } from "./logic.mjs";
@@ -34,7 +34,7 @@ const Q = new URLSearchParams(location.search);
 // FLUX 3 Image Klein: a quick pass at EDIT_SIDE, then a full-size pass that refines it with a light denoise
 const QUICK = { steps: 16, denoise: 1, feather: 6, sigma: 3 }; // 16: the official distilled setting, 1.8 s at 768 on an RTX PRO 6000
 const FULL = { steps: +Q.get("refine") || 8, denoise: 0.35, feather: 12, sigma: 6 };
-const CACHE_MB = +Q.get("cache") || 0; // ?cache=<MB>, for the tests: the memory budget of the frame caches. Without it, View > Cache memory decides (Auto by default)
+const CACHE_MB = +Q.get("cache") || 0; // ?cache=<MB>, for the tests: the memory budget of the frame caches. Without it, Edit > Cache memory decides (Auto by default)
 const DEEP_MB = +Q.get("deep") || 0; // ?deep=<MB>, for the tests: each full-precision cache's own budget (an image sequence in its own values, 3 MB a frame at 960 x 540). Without it, a share of the cache budget
 const NATIVE_SIDE = 4096; // the long side the viewer draws a plate at, at most: the frames route's limit and the pipeline's movies'
 const INSPECT_MS = 60; // the colour inspector reads at most one pixel per this many ms from /paintaplate/pixel
@@ -113,7 +113,7 @@ const S = {
   display: { ...colour.DISPLAY }, mode: null, scrub: null, inspect: { on: false, pt: null, page3Samples: [], busy: false, last: 0, key: null, got: null, final: null, sampling: false }, // the viewer's colour (display only), and its interactive edit as in RV
   fluidBlank: null, clip: null, fluidReady: true, // a blank plate ({ sceneName }), a copied keyframe
   upscaleReady: false, // Finish > Upscale: SeedVR2's files and core's SeedVR2 nodes are here (boot)
-  upscaleAsk: UPSCALE_ASK, // Finish > Upscale: the size asked for on this plate ({ side, px }, logic.upscaleTarget); S.deliver.upscale holds it while the row is on
+  upscaleAsk: null, // Finish > Upscale: the size asked for on this plate ({ side, px }, logic.upscaleTarget), from its opening 3 times its long side (logic.upscaleDefault); S.deliver.upscale holds it while the row is on
   shot: null, stage: null, run: 0, exported: null, wantDownload: null,
   ocio: { config: "", display: "", view: "", look: "", ...saved(OCIO_PREF), info: null }, // the OCIO config and the viewer's view, as in RV
   previewCap: 0, // the shot preview's long side for the plate open (logic.previewCap); 0: Off
@@ -157,10 +157,11 @@ const uploadGraphImage = async (c, edit, kind) => { // an image of the scene's C
   const b = await blob(c), h = (await hashHex(b)) || Date.now().toString(16);
   return upload(b, graphImageName(exportStem(), edit, kind, h), "");
 };
+const upName = (h) => `${h.slice(0, 32)}.png`; // an upload's name in paintaplate/up, from the hash of its content
 const uploadCanvas = async (c, name) => {
   const b = await blob(c), h = await hashHex(b);
   if (!h) return upload(b, `${S.plate.id}_${++S.ups}_${name}`, `paintaplate/${S.plate.id}`);
-  if (!S.uploaded.has(h)) S.uploaded.set(h, upload(b, `${h.slice(0, 32)}.png`, "paintaplate/up").catch((err) => { S.uploaded.delete(h); throw err; }));
+  if (!S.uploaded.has(h)) S.uploaded.set(h, upload(b, upName(h), "paintaplate/up").catch((err) => { S.uploaded.delete(h); throw err; }));
   return S.uploaded.get(h);
 };
 
@@ -277,13 +278,13 @@ async function openPlate(list, typed, opts = {}) {
   const before = S.plate ? { state: { plate: S.plate, hero: S.hero, original: S.original, deliver: S.deliver, upscaleAsk: S.upscaleAsk }, salt: getSalt() } : null; // the plate open now comes back if this one cannot open (comeBack)
   stopEverything();
   if (!opts.under) { S.halted = false; S.viewStopped = false; S.viewEpoch++; } // another plate, or a scene: what generates stops, a stop in force ends, and what waited for it is void
-  if (!opts.under) [S.deliver, S.upscaleAsk] = [{ hdr: false, upscale: false }, UPSCALE_ASK]; // a new plate: the Finish menu's passes off; the fluid shot under the edits keeps them
+  if (!opts.under) resetFinish(); // a new plate: the Finish menu's passes off; the fluid shot under the edits keeps them
   if (openCtl) { openCtl.abort(); cancel("ingest"); } // a plate still opening gives way to this one
   const ctl = (openCtl = Object.assign(new AbortController(), { before })); // Cancel on the opening screen, or Esc, aborts it (cancelOpen)
   Object.assign(S, { plate: null, hero: null, original: null }); // nothing to draw while the new plate loads
   const id = Date.now().toString(36), sub = `paintaplate/${id}`;
   let path = typed, out, cs, headroom = 1, total = null, keep = null; // total: the frames the file holds, when it holds more than open
-  const name = list.length ? plateStem(list[0].name, list.length > 1) : typed.split("/").pop(); // several files: a sequence
+  const name = list.length ? plateStem(list[0].name, list.length > 1) : lastPart(typed); // several files: a sequence
   opening(name, list.length > 0);
   try {
     if (list.length) {
@@ -337,6 +338,7 @@ async function openPlate(list, typed, opts = {}) {
     first: spec.kind === "video" ? 1 : spec.first_frame ?? 1,
     work: fitSize(w, h, WORK_SIDE, 32), prev: fitSize(w, h, EDIT_SIDE, 16),
     track: fitSize(w, h, TRACK_SIDE, 32), trackErase: fitSize(w, h, ERASE_TRACK_SIDE, 32) }; // SAM tracks at one size whatever the preview size
+  if (!opts.under) S.upscaleAsk = upscaleDefault(w, h); // a new plate: Upscale's size, 3 times its long side within 3840 x 2160
   S.previewCap = Q.get("shot") === "full" ? Math.max(w, h) : previewCap(S.plate.work, previewDivOf(previewMode));
   S.plate.shot = previewSize([w, h], S.plate.work, S.previewCap || previewCap(S.plate.work, PREVIEW_DIV)); // with no preview pass, a size that no step uses
   S.original = snap(await loadImage(viewUrl(outputFile("ingest", out, "hero"))), S.plate.work);
@@ -439,7 +441,7 @@ function closePlate(message = "Plate closed: its frames left the browser's memor
   $("#opening").hidden = true; $("#empty").hidden = false; $("#close-btn").hidden = true; $("#wipe").hidden = true; $("#render").hidden = true;
   $("#spec").textContent = ""; $("#prompt").value = "";
   for (const b of ["#play-btn", "#wipe-btn"]) $(b).disabled = true;
-  historyUI(); exportUI(); fluidUI(); undoUI(); generateUI(); cacheUI();
+  resetFinish(); historyUI(); exportUI(); fluidUI(); undoUI(); generateUI(); cacheUI();
   if (had) log(`Plate ${had} closed: renders stopped, frames freed.`);
   status(message);
 }
@@ -507,11 +509,11 @@ const deep = deepOf(plateVid), deepShot = deepOf(shotVid); // full precision: an
 const look = new Display({ onready: () => render(), onerror: (m) => log(`Error: ${m}`) }); // the viewer's OCIO, as in RV
 
 // One memory budget for every cache of decoded frames, as RV's look-ahead cache has one (frames.mjs: autoBudget, cachePlan).
-// View > Cache memory sets it and the next session keeps it; Auto by default. The caches of the sources displayed share it
+// Edit > Cache memory sets it and the next session keeps it; Auto by default. The caches of the sources displayed share it
 // first, each at the size the frame is shown, so the frames between the in and out points fit and the shot plays from memory.
 const CACHE_PREF = "paintaplate.cache";
 S.cache = (() => { try { const v = +localStorage.getItem(CACHE_PREF); return v >= CACHE_LEAST && v <= CACHE_MOST ? v : 0; } catch { return 0; } })(); // bytes, from the list or Custom…; 0: Auto
-const memoryText = (b) => (b >= 1e9 ? `${Math.round(b / 1e8) / 10} GB` : `${Math.round(b / 1e6)} MB`);
+const memoryText = (b) => (b >= 1e9 ? `${Math.round(b / 1e8) / 10} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 const cacheBudget = () => (CACHE_MB ? CACHE_MB * 1e6 : S.cache || autoBudget({ host: location.hostname, profile: S.memoryProfile.name, deviceMemory: navigator.deviceMemory }));
 const planned = { key: "", rest: "", budget: 0, said: "", timer: 0, fit: null, shares: null };
 function planCaches() { // each cache's share and frame size, when the budget, the sources displayed or the in and out points change, or the view outgrows the frames
@@ -531,7 +533,7 @@ function planCaches() { // each cache's share and frame size, when the budget, t
   // The line names each source and its frames in memory, once per plate: a change of the step displayed alone keeps the
   // plan, and its line names that step (shotLabel); a source displayed comes first, as the plan reads them
   const say = (shares) => {
-    const why = CACHE_MB ? "set in the address" : S.cache ? "View > Cache memory" : "Auto"; // the memory profile's line names the GPU
+    const why = CACHE_MB ? "set in the address" : S.cache ? "Edit > Cache memory" : "Auto"; // the memory profile's line names the GPU
     const said = cacheLine(memoryText(budget), why, [...sources].sort((x, y) => Number(!!y.show) - Number(!!x.show)).map((s) => ({ name: s.name, kind: s.kind, frames, show: s.show, movie: s.movie, ...shares[s.id] })));
     if (planned.plate !== S.plate) Object.assign(planned, { plate: S.plate, saidAll: new Set() }); // each plan is said once per plate opened
     planned.named = JSON.stringify(sources.map((s) => s.name));
@@ -558,18 +560,28 @@ function planCaches() { // each cache's share and frame size, when the budget, t
   cacheUI();
 }
 function planSoon() { if (!planned.timer) planned.timer = setTimeout(() => { planned.timer = 0; planCaches(); }, 300); }
-async function clearCache() { // View > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
-  const keep = foldersIn([S.plate, [...S.renders.values()], S.edits]);
+// Clear unused cache waits for a plate that opens, whose folder is named once it has opened, and for a generation, whose
+// files are named as it makes them: its menu item is greyed meanwhile, and a scene deleted then offers no clear
+const cacheWaits = () => !!openCtl || generating();
+async function clearCache() { // Edit > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
+  if (cacheWaits()) return;
+  const p = S.plate, keep = p ? [...foldersIn([p, [...S.renders.values()], S.edits, `paintaplate/${p.id}`]), p.path, // its folders, its plate
+    ...[...S.uploaded.keys()].map((h) => `paintaplate/up/${upName(h)}`)] : []; // and this session's uploads, which its jobs may still read
   const ask1 = async (clear) => { const r = await post("/paintaplate/cache", { keep, clear }); if (!r.ok) throw new Error(await r.text()); return r.json(); };
   try {
     const found = await ask1(false);
     if (!found.files) return confirmed("No unused cache to clear.");
-    if (!(await ask(`Clear ${memoryText(found.bytes)} of unused cache? Saved scenes, exports and the plate on screen keep their files.`, "Yes, clear it", { enter: true, no: "No, cancel" }))) return;
-    confirmed(`Unused cache cleared: ${memoryText((await ask1(true)).bytes)}.`);
+    if (!(await ask(`Clear ${memoryText(found.bytes)} of unused cache?`, "Yes, clear it", { enter: true, no: "No, cancel" }))) return;
+    const done = await ask1(true);
+    // What remembers a job's outputs forgets the files that went: the page's outputs and, with no plate, its uploads; and
+    // ComfyUI's cache, which /free empties with the models, as its own Unload Models and Execution Cache does
+    forgetOutputs(); if (!p) S.uploaded.clear();
+    await post("/free", { unload_models: true, free_memory: true }).catch(() => {});
+    confirmed(`Unused cache cleared: ${memoryText(done.bytes)}. Models unloaded.`);
   } catch (err) { told(`Error: clearing the unused cache failed (${err.message})`, "Restart ComfyUI after an update of Paint a plate."); }
 }
 
-function customCache() { // View > Cache memory > Custom…: a size in MB or GB; the next session keeps it
+function customCache() { // Edit > Cache memory > Custom…: a size in MB or GB; the next session keeps it
   ask("Memory for the frames the viewer keeps, in MB or GB.", "Set this size", { no: "Keep the current size", field: { value: S.cache ? memoryText(S.cache) : "", placeholder: "2 GB" } }).then((typed) => {
     if (typed === false) return;
     const bytes = memoryBytes(typed);
@@ -577,7 +589,7 @@ function customCache() { // View > Cache memory > Custom…: a size in MB or GB;
     else stopped(`Cache memory not changed: "${typed.trim()}" is not a size from ${memoryText(CACHE_LEAST)} to ${memoryText(CACHE_MOST)}.`, "Type a size such as 2 GB.");
   });
 }
-function setCache(bytes) { // View > Cache memory; 0 is Auto
+function setCache(bytes) { // Edit > Cache memory; 0 is Auto
   S.cache = bytes;
   try { localStorage.setItem(CACHE_PREF, String(bytes)); } catch { /* private browsing: the setting lasts for this session */ }
   planCaches();
@@ -875,6 +887,10 @@ function finishRow(opt) { // one row of the Finish menu: its switch and name, it
     li.querySelector(`#finish-${opt.id}-no`).addEventListener("click", () => { $(`#finish-${opt.id}-ask`).hidden = true; finishUI(); });
   }
   return li;
+}
+function resetFinish() { // a plate that opens or closes: the Finish menu as at the page's start, every pass off; a plate that opens then sets Upscale's size (openPlate)
+  S.deliver = { hdr: false, upscale: false };
+  finishUI();
 }
 function finishUI() { // the Finish button and its menu: each row as this plate allows it, and the button's count
   const list = $("#finish-list"), btn = $("#finish-btn");
@@ -3096,8 +3112,8 @@ const makesHdr = (skip) => !!skip && !skip.has("hdrshot"); // SDR to HDR before 
 const timeStep = (id, skip) => (id === "cleanfull" && startsFromPreview(S.plate, S.previewCap) ? "cleanup" // the name a step's seconds go under: stage 2 alone apart from both stages,
   : id === "hdr" && skip && !skip.has("hdrlayer") ? "hdrcomp" : id); // and « Composite, HDR » made again from SDR to HDR's elements (no model) apart from SDR to HDR's model pass
 
-function estimate(id, skip, before = familyNow()) { // seconds: what this step took last time on this plate, else on this machine at this size, else logic.stepGuess. skip: the render's steps left out; before: the family loaded as it starts (logic.startsLoaded)
-  if (UP_IDS.has(id)) return upscaleGuess(id);
+function estimate(id, skip, before = familyNow(), left = 1) { // seconds: what this step took last time on this plate, else on this machine at this size, else logic.stepGuess. skip: the render's steps left out; before: the family loaded as it starts (logic.startsLoaded); left: the share of Upscale's windows still to sample (upscaleGuess)
+  if (UP_IDS.has(id)) return upscaleGuess(id, left);
   const hdr = makesHdr(skip), t = timeStep(id, skip), loaded = loadedFor(t, before);
   if (S.took[timeId(t, hdr, loaded)]) return S.took[timeId(t, hdr, loaded)];
   const known = TIMES[stepKey(t, hdr, loaded)];
@@ -3109,12 +3125,12 @@ function estimate(id, skip, before = familyNow()) { // seconds: what this step t
 async function step(r, id, work, store = r) { // run one step of a render, timed and shown; preview steps keep their result per size
   if (store.done?.[id] !== undefined || r.skip?.has(id)) return;
   if (S.running || S.queued || pickRender() !== r) throw YIELD; // an edit, or a step of a more urgent render, goes first
-  const t0 = performance.now(), before = familyNow(), guess = Math.round(estimate(id, r.skip, before)), notRun = jobsNotRun();
-  S.stage = { key: r.key, id, progress: 0, t0, first: null, last: null, sized: UP_IDS.has(id) ? upKey(r) : null, page3Before: before }; // first, last: [seconds since t0, progress] at the sampler's first and latest step; sized: the size one of Upscale's steps works at; page3Before: the family loaded as it started
-  const label = labelOf(STAGES.find((x) => x.id === id), r);
-  Object.assign(S.stage, { posted: false, announce: () => log(`Render v${r.v}: ${label}: about ${span(guess)}.`) }); // logged as its first job is posted (onPost)
+  const t0 = performance.now(), before = familyNow(), notRun = jobsNotRun(), label = labelOf(STAGES.find((x) => x.id === id), r);
+  let guess = Math.round(estimate(id, r.skip, before));
+  const stage = S.stage = { key: r.key, id, progress: 0, t0, first: null, last: null, sized: UP_IDS.has(id) ? upKey(r) : null, page3Before: before, // first, last: [seconds since t0, progress] at the sampler's first and latest step; sized: the size one of Upscale's steps works at; page3Before: the family loaded as it started
+    posted: false, left: 1, announce: () => { guess = Math.round(estimate(id, r.skip, before, stage.left)); log(`Render v${r.v}: ${label}: about ${span(guess)}.`); } }; // logged as its first job is posted (onPost), for the work left then: left, the share of Upscale's windows that the job index has not answered (upscalePart)
   stagesUI();
-  const stage = S.stage, progress = (f) => {
+  const progress = (f) => {
     if (S.stage !== stage) return;
     if (f > (stage.last?.[1] ?? 0)) { stage.last = [(performance.now() - t0) / 1000, f]; stage.first ??= stage.last; }
     stage.progress = f;
@@ -3225,11 +3241,12 @@ async function fluidSteps(r, fl) {
     Object.assign(r, { fluid: donor.fluid }); (r.done ??= {}).fluidfull = 0; (r.at ??= {}).fluidfull = ++stepSeq;
     log(`Render v${r.v}: Fluid shot, full size: reused from render v${donor.v}.`);
   }
+  const ran = r.done?.fluidfull === undefined; // made in this run: its line says so; made before, the steps that follow keep their own lines
   await step(r, "fluidfull", async (progress) => { r.fluid = await make(r.base, null)(progress); });
   if (alone) Object.assign(r, { review: r.fluid.movie, reviewSpace: "@model", run: r.run ?? r.base }); // the fluid shot alone: its result, and its files' folder
   await fluidFirst(r, fl);
-  if (!donor) shown(r.fluid, "Fluid shot, full size", "Use Paint, Clean or Light to edit it further.");
-  else if (alone && r.key === S.heroKey && !S.pass) showLatest(); // taken from another render: its full size is the latest, not the preview
+  if (ran) shown(r.fluid, "Fluid shot, full size", "Use Paint, Clean or Light to edit it further.");
+  else if (donor && alone && r.key === S.heroKey && !S.pass) showLatest(); // taken from another render: its full size is the latest, not the preview
 }
 async function fluidFirst(r, fl) { // the full-size shot of a fluid version: its first frame is the picture the edits above are painted on
   const e = fl.src;
@@ -3504,9 +3521,9 @@ function exportedParts(p, done) {
     mattePath: matte ? `output:${matte.subfolder}` : null, space: p.cs, float: /^\.exr$/i.test(p.spec.ext ?? "") };
 }
 
-function upscaleGuess(id) { // seconds for one of Upscale's steps on the render displayed (logic.upscaleSeconds); no id: all of them
+function upscaleGuess(id, left = 1) { // seconds for one of Upscale's steps on the render displayed (logic.upscaleSeconds); no id: all of them; left: the share of the step's windows still to sample, beside the part it writes, which the job index never keeps
   const r = S.renders.get(S.heroKey), f = upscaleFigures(), keeps = r?.skip ? !r.skip.has("uplayer") : upscaleKeeps((r?.active ?? []).map((e) => e.tool)); // as planned (plan)
-  const pass = (passes, parts) => upscaleSeconds(f.target, f.frames, { passes, parts, profile: S.memoryProfile.name });
+  const pass = (passes, parts) => upscaleSeconds(f.target, f.frames, { passes: passes * left, parts, profile: S.memoryProfile.name });
   if (!id) return keeps ? f.edit : f.alone;
   return id === "upcomp" && keeps ? pass(0, 1) : pass(1, 1); // each step writes its own part: the plate's pass and part, the layer's, the composite's part; or one result's pass and part
 }
@@ -3563,10 +3580,11 @@ async function upscalePart(part, set, keeps, progress, sized, made = {}, jobs = 
     : part === "layer" ? values(set.layer, set.space, win, { prefix: `${home}/${n(i)}/f`, ...matte(i), under: `output:${under}/${n(i)}`, under_space: p.cs, comp_prefix: `${comp}/${n(i)}/f` })
     : values(set.result, set.space, win, { prefix: `${home}/${n(i)}/f`, ...matte(i) }));
   const mine = part === "comp" && keeps ? [] : windows; // after the plate and the layer, « Composite, upscaled » has no window: the layer's jobs composed its frames
-  const total = mine.reduce((a, win) => a + win[1], 0) + size / 5; // a window weighs its frames, a part written a fifth of a window
+  const sampled = mine.reduce((a, win) => a + win[1], 0), total = sampled + size / 5, stage = S.stage; // a window weighs its frames, a part written a fifth of a window
   let before = 0;
   const job = async (name, v, wt) => {
     if (!upStands(S.stage?.sized)) throw YIELD; // turned off, another size or stage, or other edits displayed, between two jobs
+    stage.left = sampled ? 1 - before / sampled : 0; // the windows from this one on: if this job is the step's first posted, the windows before it came from the job index (step)
     const done = await finishRun(jobs, name, v, { kind: "export", progress: (f) => progress((before + f * wt) / total) }).done;
     before += wt;
     progress(before / total);
@@ -3789,13 +3807,13 @@ function log(text) { // the log panel only: what happened, one fact per message,
 
 async function exportLog() { // the log's export (logic.logReport): the log with its times, and what ComfyUI reports of its versions and machine
   const [served, stats] = await Promise.all([fetch("/paintaplate/version").then((r) => r.json()).catch(() => ({})), fetch("/system_stats").then((r) => r.json()).catch(() => null)]);
-  const now = new Date(), p = S.plate, name = p?.path?.split("/").filter(Boolean).pop()?.replace(/\.[^.]+$/, "") ?? "";
+  const now = new Date(), p = S.plate;
   const text = logReport({ version: served.version ?? S.version, build: served.build, folder: served.folder, stats, browser: navigator.userAgent, address: location.search.slice(1),
     memory: S.memoryProfile ? `${S.memoryProfile.name} (${S.memoryProfile.why})` : "", plate: p ? [$("#spec").textContent.trim(), plateSpaceLine(p)] : [],
     lines: [...$("#log").children].map((li) => [li.firstChild.textContent, li.lastChild.textContent]), now });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = logFileName(exportStem() || name, now);
+  a.download = logFileName(exportStem(), now); // the scene's name, else the plate's (plateStem), which every open plate has
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   hud(`Log exported: ${a.download}.`, 2500);
@@ -4183,7 +4201,7 @@ async function chooseItem(it, b) { // one click: the item's details, read from t
 async function listScenes() { // scenes saved on this ComfyUI, newest first: a click picks one, a double click opens it
   const items = await (await fetch("/paintaplate/scenes")).json();
   $("#scenes").replaceChildren(...items.map((sc) => {
-    const li = document.createElement("li"), b = document.createElement("button"), a = document.createElement("a");
+    const li = document.createElement("li"), b = document.createElement("button"), a = document.createElement("a"), del = document.createElement("button");
     Object.assign(b, { type: "button", className: "scene" });
     b.innerHTML = '<span class="name"></span><small></small>';
     b.children[0].textContent = sc.name;
@@ -4191,10 +4209,20 @@ async function listScenes() { // scenes saved on this ComfyUI, newest first: a c
     b.onclick = () => { OPEN.scene = sc.name; $("#scene").value = ""; for (const x of $$("#scenes .scene.on")) x.classList.remove("on"); b.classList.add("on"); openGoUI(); };
     b.ondblclick = () => { b.onclick(); $("#open-go").click(); };
     Object.assign(a, { href: `/paintaplate/scenes/${encodeURIComponent(sc.name)}`, download: `${sc.name}.paintaplate.json`, textContent: "Download" });
-    li.append(b, a);
+    Object.assign(del, { type: "button", className: "delete", textContent: "Delete", onclick: () => deleteScene(sc.name) });
+    li.append(b, a, del);
     return li;
   }));
   $("#scenes-empty").hidden = items.length > 0;
+}
+async function deleteScene(name) { // its file leaves this ComfyUI; Clear unused cache then offers to free the renders no saved scene names
+  if (!(await ask(`Delete scene ${name} from this ComfyUI?`, "Yes, delete it", { no: "No, keep it" }))) return;
+  const r = await fetch(`/paintaplate/scenes/${encodeURIComponent(name)}`, { method: "DELETE" }).catch(() => null);
+  if (!r?.ok) return told(`Error: scene ${name} not deleted (${r ? (await r.text()).trim() || r.status : "ComfyUI does not answer"}).`, "Restart ComfyUI after an update of Paint a plate.");
+  if (OPEN.scene === name) { OPEN.scene = null; openGoUI(); }
+  confirmed(`Scene ${name} deleted.`);
+  await listScenes();
+  await clearCache();
 }
 
 function filesUI() { // what the Upload tab will send
@@ -4222,7 +4250,7 @@ const unpackStrokes = (saved, [W, H], from) => { // `from`: the scene's own work
 async function saveScene() { // on this ComfyUI: Open plate > Scenes opens it again, or downloads it
   const work = S.plate.work, blank = S.fluidBlank, { config, display, view, look: lk } = S.ocio;
   // a blank plate's scene keeps its fluid shot as History's first row: its keyframes, text prompt and seed (logic.sceneV7)
-  const scene = { ...SCENE, saved: new Date().toISOString(), build: S.build, folders: foldersIn([S.plate, S.renders.get(S.heroKey), S.edits.filter((e) => e.on)]), work, ocio: { config, display, view, look: lk },
+  const scene = { ...SCENE, saved: new Date().toISOString(), build: S.build, folders: foldersIn([S.plate, S.renders.get(S.heroKey), S.edits.filter((e) => e.on), `paintaplate/${S.plate.id}`]), work, ocio: { config, display, view, look: lk },
     plate: { path: S.plate.path, color_space: blank ? modelSpace() : S.plate.cs, name: S.plate.name },
     deliver: { ...S.deliver }, in: S.inPt, out: S.outPt,
     edits: S.edits.filter((e) => e.tool !== "fluid" || e.keys.length).map((e) => (e.tool === "fluid"
@@ -4343,7 +4371,7 @@ async function openScene(text, name = null) { // the plate opens in its colour s
   await openPlate([], scene.plate.path, { chosen: fluidRow ? false : undefined, cs: fluidRow ? modelSpace() // a blank plate, as openBlank opens it
     : scene.version >= 3 ? scene.plate.color_space : undefined, // older scenes: read from the file
     ...(fluidRow ? { fluid: { prompt: fluidRow.prompt ?? "", seed: fluidRow.seed, on: fluidRow.on !== false, sceneName: name || null } } : {}) });
-  S.deliver = { hdr: deliverHdr, upscale: upscaleAskOf(scene.deliver?.upscale) }; S.upscaleAsk = S.deliver.upscale || UPSCALE_ASK; // openPlate reset the Finish menu's passes
+  S.deliver = { hdr: deliverHdr, upscale: upscaleAskOf(scene.deliver?.upscale) }; S.upscaleAsk = S.deliver.upscale || S.upscaleAsk; // openPlate reset the Finish menu's passes and Upscale's size
   const fluid = fluidEdit();
   if (fluid && fluidRow) { // the fluid shot first: its keyframes; made, it runs as an edit does, from the job index on the machine that made it
     fluid.keys = (fluidRow.keys ?? []).map((k) => { const key = newKey(k.frame); key.strokes = unpackStrokes(k.strokes, S.plate.work, from); redrawKey(key); return key; });
@@ -4363,7 +4391,7 @@ async function openScene(text, name = null) { // the plate opens in its colour s
   if (Number.isInteger(scene.in) && Number.isInteger(scene.out)) [S.inPt, S.outPt] = [scene.in, scene.out];
   queue(regenerateDependents);
   historyUI(); timelineUI();
-  status(`Scene opened: ${scene.edits.length} edit${scene.edits.length === 1 ? "" : "s"} with their seeds and captions. ${scene.build && S.build && scene.build !== S.build ? "It was saved with other code or model files, so every edit and render runs again." : "Results already made on this machine are reused; the others regenerate."}`);
+  status(`Scene opened: ${scene.edits.length} edit${scene.edits.length === 1 ? "" : "s"} found. ${scene.build && S.build && scene.build !== S.build ? "It was saved with other code or model files, so every edit and render runs again." : "Reusing existing caches when available."}`);
 }
 
 function clearRange() { S.inPt = 0; S.outPt = S.plate.frames - 1; hud("In and out points cleared."); timelineUI(); }
@@ -4766,7 +4794,10 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ...(HDR_ON ? [["Finish: SDR to HDR", "", () => { openFinish(true); askFinish(FINISH[0], !S.deliver.hdr); }, !p || !S.hdrReady || holdsHdr(p.spec, p.headroom), !!p && !!S.deliver.hdr]] : []),
       ["Finish: Upscale", "", () => { openFinish(true); askFinish(FINISH.find((o) => o.id === "upscale"), !S.deliver.upscale); }, !p || !S.upscaleReady, !!p && !!S.deliver.upscale],
       ["Render in full", "", renderInFull, !S.renders.get(S.heroKey)?.donor], ["Stop generating", "Esc", stopGenerating, !generating()],
-      ["Deselect", "Esc", () => select(null), !S.selected]]],
+      ["Deselect", "Esc", () => select(null), !S.selected], "-",
+      ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
+        ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
+      ["Clear unused cache…", "", clearCache, cacheWaits(), false]]],
     ["Tools", [["Paint", "P", () => pickTool("paint"), !p, S.tool === "paint" && !S.rub], ["Clean", "C", () => pickTool("erase"), !p || (keying() && !fluidEdit().patch), S.tool === "erase" && !S.rub],
       ["Light", "L", () => pickTool("light"), !p || (keying() && !fluidEdit().patch), S.tool === "light" && !S.rub], ["Eraser", "E", () => setRub(!S.rub), !p, S.rub], ["Pick a colour", "I", () => pickColor(), !p, !!S.picking],
       ["Colours…", "S", openColours, !p, $("#colours").open], ["Text prompt…", "T", openWords, !p], "-",
@@ -4784,9 +4815,6 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ["2:1", "2", () => pixelZoom(2), !p], ["4:1", "4", () => pixelZoom(4), !p], ["1:2", "Shift+2", () => pixelZoom(1 / 2), !p], ["1:4", "Shift+4", () => pixelZoom(1 / 4), !p],
       ["Colour Inspector", "F5", toggleInspector, !p, S.inspect.on], ["Wipe", "F6", () => setWipe(S.wipe === null), !p, S.wipe !== null],
       ["Wipe: next on the left", ",", () => stepWipe("left"), S.wipe === null], ["Wipe: next on the right", ".", () => stepWipe("right"), S.wipe === null], ["X-ray", "X", () => setXray(!S.xray), !p, S.xray], ["Full screen", "`", fullScreen, !p, !!fullFrom],
-      ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
-        ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
-      ["Clear unused cache…", "", clearCache, false, false],
       ["Playback statistics", "", toggleStats, false, S.stats],
       ["Log", "", () => $("#log-btn").click(), false, !$("#log").hidden]]],
     ["Help", [["Getting started", "", () => showHelp("start")], ["Keys", "?", () => showHelp("keys")], ["Models and licences", "", showModels]]],
@@ -4929,6 +4957,7 @@ async function boot() { // the version and the build, the workflows, the WebSock
   log(`OCIO: ${S.ocio.info.label}${S.ocio.config === "$OCIO" ? " ($OCIO)" : ""}, display ${S.ocio.display}, view ${S.ocio.view}.`);
   if (SEED_ASKED !== null) log(`Seed ${SEED_ASKED} asked for in the address (?seed=): every new edit and every new fluid shot starts from it.`);
   if (!INDEX_ON) log("Job index off, asked for in the address (?index=0): every job runs, and none is kept for a later session.");
+  if (!hashing) log("Warning: job index off on this page: job cache is disabled.\n  The browser supports job caching only through https or on the machine that runs ComfyUI.\n  Open the page on that machine, or through https, to enable caching.");
   if (!AUTOPLAY_ON) log("Autoplay off, asked for in the address (?autoplay=0): a step's result waits, paused, as it is made.");
   status("Ready. Open a plate to start.", "hint");
   if (!S.plate && BLANK_AT_START && S.fluidReady) await openBlank(true).catch(quiet); // a canvas for a fluid shot, at the Blank tab's settings

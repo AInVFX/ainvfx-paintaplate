@@ -342,7 +342,7 @@ dialog.colours menu { margin-top: 10px; }
 .scene { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .scene.on { border-color: var(--gold); }
 .scene small { color: var(--muted); }
-.scenes a { color: var(--muted); font-size: 12px; }
+.scenes a, .scenes .delete { color: var(--muted); font-size: 12px; }
 
 /* Stop beside Generate, Cancel while a plate opens, and the × that closes the plate */
 .stop { flex: none; min-width: 72px; }

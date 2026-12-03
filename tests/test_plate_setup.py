@@ -16,7 +16,7 @@ class ShallowClone(unittest.TestCase):
     def test_the_setup_clones_the_pins_tag_one_commit_deep_first_and_parses(self):
         setup = read("tools", "pod_setup.sh")
         shallow = setup.index('clone -q --depth 1 --branch "$COMFY_TAG"')
-        self.assertLess(shallow, setup.index('clone https://github.com/comfyanonymous/ComfyUI "$W/ComfyUI"\ncd'))
+        self.assertLess(shallow, setup.index('clone https://github.com/Comfy-Org/ComfyUI "$W/ComfyUI"\ncd'))
         self.assertEqual(subprocess.run(["bash", "-n", os.path.join(ROOT, "tools", "pod_setup.sh")]).returncode, 0)
 
     @unittest.skipUnless(os.environ.get("COMFYUI_DIR") and os.path.isdir(os.path.join(os.environ["COMFYUI_DIR"], ".git")), "no ComfyUI clone in COMFYUI_DIR")

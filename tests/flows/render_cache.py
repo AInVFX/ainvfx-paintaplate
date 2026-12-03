@@ -1,4 +1,4 @@
-"""View > Clear unused cache… (cache.py). A paint renders to its full-size composite and is saved as a scene; a second
+"""Edit > Clear unused cache… (cache.py). A paint renders to its full-size composite and is saved as a scene; a second
 paint renders a second version. The page loads again, so no plate is on screen: the dialog says how much it clears, Yes
 clears the second version's files, and the saved scene then opens with every job from the job index."""
 
@@ -31,13 +31,12 @@ def run(browser, port, U):
     page.reload()
     page.wait_for_function("document.querySelector('#status').textContent.startsWith('Ready')", timeout=60000)
     page.evaluate(U.WATCH)
-    U.menu(page, "View", "Clear unused cache…")
+    U.menu(page, "Edit", "Clear unused cache…")
     page.wait_for_function("document.querySelector('#ask').open", timeout=10000)
     asked, buttons = page.text_content("#ask-text"), (page.text_content("#ask-no"), page.text_content("#ask-yes"))
     page.click("#ask-yes")
     U.wait_log(page, U.added_line("Unused cache cleared:"), 30000, "the unused cache cleared")
-    U.check(asked.startswith("Clear ") and asked.endswith("of unused cache? Saved scenes, exports and the plate on screen keep their files."),
-            f"the dialog says how much it clears and what stays: {asked}")
+    U.check(asked.startswith("Clear ") and asked.endswith(" of unused cache?"), f"the dialog says how much it clears: {asked}")
     U.check(buttons == ("No, cancel", "Yes, clear it"), f"each button says what it does: {buttons}")
     U.check(page.text_content("#hud") == page.text_content("#status").strip(), "the HUD and the status line say the same")
     page.evaluate(U.WATCH)

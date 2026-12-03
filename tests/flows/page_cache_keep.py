@@ -1,10 +1,10 @@
-"""A new budget in View > Cache memory keeps every cache's frame size. A smaller budget drops only the frames that no
+"""A new budget in Edit > Cache memory keeps every cache's frame size. A smaller budget drops only the frames that no
 longer fit, and a larger one drops no decoded frame: the green stripe of the frames in memory never empties, and the
 « Frame cache » line gives the same frame size each time."""
 import re
 
 OPEN = "document.querySelector('#spec').textContent.startsWith('desk') && document.querySelector('#opening').hidden"
-LINE = re.compile(r"^Frame cache, (.+?) \(View > Cache memory\)\. Plate: (?:all ([\d,]+)|([\d,]+) of ([\d,]+)) frames in memory, \w+ size \((\d+) x (\d+)\)")
+LINE = re.compile(r"^Frame cache, (.+?) \(Edit > Cache memory\)\. Plate: (?:all ([\d,]+)|([\d,]+) of ([\d,]+)) frames in memory, \w+ size \((\d+) x (\d+)\)")
 STRIPE = """(() => { const c = document.querySelector('#tl-cache'), d = c.getContext('2d').getImageData(0, 0, c.width, 1).data;
   let lit = 0; for (let i = 0; i < c.width; i++) if (d[i * 4 + 1] > 120) lit++; return lit / c.width; })()"""
 WATCH = """(() => { window.__least = 1; const c = document.querySelector('#tl-cache');
@@ -13,9 +13,9 @@ WATCH = """(() => { window.__least = 1; const c = document.querySelector('#tl-ca
   requestAnimationFrame(look); })()"""
 
 
-def budget(page, U, size):  # View > Cache memory > Custom…, the row found by its text: a ticked row's name holds its tick
+def budget(page, U, size):  # Edit > Cache memory > Custom…, the row found by its text: a ticked row's name holds its tick
     page.click("#view", button="right")
-    for label in ("View", "Cache memory"):
+    for label in ("Edit", "Cache memory"):
         page.locator("#ctx li.group > span:first-child", has_text=re.compile(f"^{label}$")).first.hover()
     page.locator("#ctx [role=menuitemcheckbox]", has_text="Custom…").click()
     page.wait_for_function("document.querySelector('#ask').open", timeout=5000)
