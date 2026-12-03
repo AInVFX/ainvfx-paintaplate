@@ -1390,7 +1390,7 @@ def main():
     ap.add_argument("--port", type=int, default=8199, help="the first mock's port; flows side by side take the next ones")
     ap.add_argument("--root", default="/tmp/paintaplate_mock_ui", help="where the mocks keep their folders, one per flow")
     ap.add_argument("--seconds-from", metavar="LOG", help="rewrite tests/page_seconds.json from a CI run's log, which holds one "
-                    "PAGE_SECONDS line per page job (gh run view <run> --log), and stop")
+                    "PAGE_SECONDS line per page job (TESTING.md, CI), and stop")
     ap.add_argument("--flow", help=argparse.SUPPRESS)  # the runner's own: one flow in this process
     ap.add_argument("--plates", help=argparse.SUPPRESS)  # the runner's own: where it made the plates
     a = ap.parse_args()
