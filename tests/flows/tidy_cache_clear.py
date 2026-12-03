@@ -2,6 +2,7 @@
 (cache.py, app.clearCache). An image sequence opens, then desk.mp4 over it, with a paint. With desk on screen, the files
 the sequence's opening made go, and every file desk uploaded or showed stays, so its next edit runs. The line says the
 models were unloaded too: the page forgets the outputs it remembered, and ComfyUI's cache goes with its models (/free).
+While desk's next edit generates, the item is greyed: a clear waits for a generation, whose files are named as it makes them.
 With no plate on screen, desk's files go and nothing unused is left, job index records included. The sequence's own frames,
 a person's plate in the input folder, stay throughout."""
 import json
@@ -31,6 +32,14 @@ def clear(page, U):  # the menu button, Edit > Clear unused cache…, then Yes: 
     page.click("#ask-yes")
     U.wait_log(page, U.added_line("Unused cache cleared:"), 30000, "the unused cache cleared")
     return [t for t in page.evaluate("window.__lines") if t.startswith("Unused cache cleared:")][-1]
+
+
+def greyed(page):  # whether Edit > Clear unused cache… is greyed, read in the menu as a person opens it
+    page.click("#menu-btn")
+    page.locator("#ctx li.group > span:first-child", has_text=re.compile("^Edit$")).first.hover()
+    off = page.get_by_role("menuitemcheckbox", name="Clear unused cache…", exact=True).is_disabled()
+    page.keyboard.press("Escape")  # with the menu open, Esc closes it and stops nothing
+    return off
 
 
 def paint(page, U, words, points, what):
@@ -70,7 +79,16 @@ def run(browser, port, U):
             f"and the sequence's own frames stay: {len(first)} gone {sorted(set(went))}, {len(used)} kept {sorted(set(kept))}")
     U.check(bool(re.fullmatch(r"Unused cache cleared: \d+ [KMG]B\. Models unloaded\.", said)) and {"unload_models": True, "free_memory": True} in [json.loads(d or "{}") for d in frees[n:]],
             f"the line says the models were unloaded, and ComfyUI's cache went with them: {said!r}, {frees[n:]}")
-    paint(page, U, "a blue lamp", [(0.6, 0.3), (0.62, 0.35)], "the next edit's full-size composite")
+    U.mock_route(port, "/mock/hold", {"output": "patch", "seconds": 5, "times": 1})  # the next edit's pass stays open: a generation runs
+    page.evaluate(U.WATCH)
+    page.keyboard.press("p")
+    U.paint_once(page, "a blue lamp", [(0.6, 0.3), (0.62, 0.35)])
+    page.keyboard.press("Enter")
+    U.wait_log(page, U.added_line("Klein edit preview"), 60000, "the next edit's pass")
+    during = greyed(page)
+    U.wait_log(page, U.added_line("Composite, full size: done in"), 180000, "the next edit's full-size composite")
+    U.settled(page)
+    U.check(during and not greyed(page), f"Clear unused cache… is greyed while a generation runs, and live once the render is made: {during}")
     U.check(len(files(shown)) > len(used), "desk's next edit runs to its full-size composite with the files it uploaded before")
     page.click("#close-btn")
     page.wait_for_function("!document.querySelector('#empty').hidden", timeout=10000)

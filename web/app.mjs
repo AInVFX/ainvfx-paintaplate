@@ -560,8 +560,11 @@ function planCaches() { // each cache's share and frame size, when the budget, t
   cacheUI();
 }
 function planSoon() { if (!planned.timer) planned.timer = setTimeout(() => { planned.timer = 0; planCaches(); }, 300); }
+// Clear unused cache waits for a plate that opens, whose folder is named once it has opened, and for a generation, whose
+// files are named as it makes them: its menu item is greyed meanwhile, and a scene deleted then offers no clear
+const cacheWaits = () => !!openCtl || generating();
 async function clearCache() { // Edit > Clear unused cache…: what no saved scene and no plate on screen uses (cache.py), cleared on Yes
-  if (openCtl) return; // a plate that opens: its folder is named once it has opened
+  if (cacheWaits()) return;
   const p = S.plate, keep = p ? [...foldersIn([p, [...S.renders.values()], S.edits, `paintaplate/${p.id}`]), p.path, // its folders, its plate
     ...[...S.uploaded.keys()].map((h) => `paintaplate/up/${upName(h)}`)] : []; // and this session's uploads, which its jobs may still read
   const ask1 = async (clear) => { const r = await post("/paintaplate/cache", { keep, clear }); if (!r.ok) throw new Error(await r.text()); return r.json(); };
@@ -4794,7 +4797,7 @@ function menuItems() { // [group, [[label, key, action, disabled, checked] or "-
       ["Deselect", "Esc", () => select(null), !S.selected], "-",
       ["Cache memory", "", [["Auto", "", () => setCache(0), false, !S.cache], ...CACHE_CHOICES.filter(Boolean).map((b) => [memoryText(b), "", () => setCache(b), false, S.cache === b]),
         ["Custom…", "", customCache, false, !!S.cache && !CACHE_CHOICES.includes(S.cache)]], !!CACHE_MB],
-      ["Clear unused cache…", "", clearCache, !!openCtl, false]]],
+      ["Clear unused cache…", "", clearCache, cacheWaits(), false]]],
     ["Tools", [["Paint", "P", () => pickTool("paint"), !p, S.tool === "paint" && !S.rub], ["Clean", "C", () => pickTool("erase"), !p || (keying() && !fluidEdit().patch), S.tool === "erase" && !S.rub],
       ["Light", "L", () => pickTool("light"), !p || (keying() && !fluidEdit().patch), S.tool === "light" && !S.rub], ["Eraser", "E", () => setRub(!S.rub), !p, S.rub], ["Pick a colour", "I", () => pickColor(), !p, !!S.picking],
       ["Colours…", "S", openColours, !p, $("#colours").open], ["Text prompt…", "T", openWords, !p], "-",
